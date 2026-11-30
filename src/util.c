@@ -173,6 +173,11 @@ void exe_for(const wchar_t *path, wchar_t *out, int n) {
 
 void display_name(const wchar_t *path, wchar_t *out, int n) {
     if (!wcscmp(path, L"::thispc")) { lstrcpynW(out, L"This PC", n); return; }
+    if (!wcsncmp(path, L"winshell:", 9)) {
+        const wchar_t *k = path + 9; const wchar_t *nm = !wcsncmp(k, L"settings", 8) ? L"WinShell Settings" : (!wcscmp(k, L"game") ? L"Game mode" : (!wcscmp(k, L"desktop") ? L"Desktop / normal mode" : (!wcscmp(k, L"layout") ? L"Layout editor" : L"WinShell")));
+        lstrcpynW(out, nm, n); return;
+    }
+    if (!wcsncmp(path, L"fake:", 5)) { JNode *f = fake_app(path); JNode *v = f ? json_get(f, "name") : NULL; w_from_utf8_buf(v && v->s && v->s[0] ? v->s : "App", out, n); return; }
     wchar_t tmp[MAX_PATH]; lstrcpynW(tmp, path, MAX_PATH);
     size_t l = wcslen(tmp);
     while (l && (tmp[l - 1] == L'\\' || tmp[l - 1] == L'/')) tmp[--l] = 0;
@@ -206,4 +211,42 @@ void window_process_path(HWND h, wchar_t *out, int n) {
     DWORD size = (DWORD)n;
     if (!QueryFullProcessImageNameW(p, 0, out, &size)) out[0] = 0;
     CloseHandle(p);
+}
+
+COLORREF c_hsv(double h, double s, double v) {
+    h = h - 360.0 * (int)(h / 360.0); if (h < 0) h += 360.0;
+    double c = v * s, hp = h / 60.0, m = v - c, hh = hp - 2.0 * (int)(hp / 2.0), x = c * (1.0 - (hh > 1.0 ? hh - 1.0 : 1.0 - hh));
+    double r = 0, g = 0, b = 0; int k = (int)hp % 6;
+    if (k == 0) { r = c; g = x; } else if (k == 1) { r = x; g = c; } else if (k == 2) { g = c; b = x; }
+    else if (k == 3) { g = x; b = c; } else if (k == 4) { r = x; b = c; } else { r = c; b = x; }
+    return RGB((int)((r + m) * 255 + 0.5), (int)((g + m) * 255 + 0.5), (int)((b + m) * 255 + 0.5));
+}
+
+void clock_tm(struct tm *out) {
+    time_t t = time(NULL) + (time_t)cfg_num("clock_offset") + zone_offset_s(); struct tm *tp = gmtime(&t);
+    if (tp) *out = *tp; else memset(out, 0, sizeof *out);
+}
+
+JNode *fake_app(const wchar_t *path) {
+    if (wcsncmp(path, L"fake:", 5) != 0) return NULL; char *id = utf8_from_w(path + 5); JNode *a = cfg_node("fake_apps"), *found = NULL;
+    for (JNode *c = a ? a->child : NULL; c && !found; c = c->next) { JNode *v = json_get(c, "id"); if (v && v->s && !strcmp(v->s, id)) found = c; }
+    free(id); return found;
+}
+
+/* tile / icon size modes: "AxB" = A columns x B rows; old names medium / wide / large still work */
+const char *SIZE_MODES[9] = { "1x1", "2x2", "3x3", "4x4", "5x5", "6x6", "1x2", "2x4", "3x6" };
+void size_mode_parse(const char *s, int *a, int *b) {
+    *a = 1; *b = 1; if (!s || !*s) return;
+    if (!strcmp(s, "wide")) { *a = 2; return; } if (!strcmp(s, "large")) { *a = 2; *b = 2; return; }
+    int x = 0, y = 0; if (sscanf(s, "%dx%d", &x, &y) == 2 && x >= 1 && y >= 1 && x <= 8 && y <= 8) { *a = x; *b = y; }
+}
+HICON icon_override_key(const wchar_t *key) {
+    JNode *o = cfg_node("icon_overrides"); if (!o || o->t != J_OBJ || !o->child) return NULL;
+    char *k = utf8_from_w(key); JNode *v = json_get(o, k); free(k); if (!v || v->t != J_STR || !v->s || !v->s[0]) return NULL;
+    wchar_t w[MAX_PATH]; w_from_utf8_buf(v->s, w, MAX_PATH); return img_to_icon(w, 48);
+}
+HICON icon_override(const wchar_t *path) { wchar_t key[MAX_PATH]; app_key(path, key, MAX_PATH); return icon_override_key(key); }
+void icon_override_set(const wchar_t *path, const char *image) {
+    JNode *o = cfg_node("icon_overrides"); if (!o) return; wchar_t key[MAX_PATH]; app_key(path, key, MAX_PATH); char *k = utf8_from_w(key);
+    if (image && image[0]) json_put(o, k, json_str(image)); else json_remove(o, k); free(k); app_save();
 }

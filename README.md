@@ -1,62 +1,49 @@
 # WinShell (C port)
 
-Taskbar + Start menu for Winlator / Wine, ported from the Python `TaskbarG.py` (WinShell v7).
-Uses the **same `config.json`** (`%PROGRAMDATA%\WinShell\config.json`), so settings carry over.
+Taskbar, Start panel, full desktop, game mode, title bars and Wine colours for Winlator / Wine.
+Uses `config.json` in `%PROGRAMDATA%\WinShell`. Right-click the taskbar > **Settings**.
+Command line: `WinShell.exe [--game] [--restart] [--open <path>]`.
 
-## Get the .exe from GitHub
-1. Create a repo and push this folder (keep the `.github/workflows/build.yml` path).
-2. Open the **Actions** tab, run **Build WinShell.exe** (it also runs on every push).
-3. Download the `WinShell-exe` artifact: `WinShell-x64.exe` and `WinShell-x86.exe`.
-4. To publish a release: `git tag v7.0.0 && git push --tags` – the exes are attached automatically.
+## Build on GitHub
+1. Upload this whole folder to a repository (keep `.github/workflows/build.yml`).
+2. **Actions > Build WinShell.exe > Run workflow**.
+3. Download artifact **WinShell-exe** (`WinShell-x64.exe`, `WinShell-x86.exe`). Failed? Download **build-log** (`build.log`, `errors.log`, `warnings.log`); the run page also shows a report and marks the failing lines.
+4. Tag `v7.1.0` to attach the exes to a release.
 
-## Build locally
-```
-sudo apt install gcc-mingw-w64-x86-64 gcc-mingw-w64-i686
-make            # dist/WinShell-x64.exe and dist/WinShell-x86.exe
-```
-On Windows with MSYS2 MinGW: `make native CC=gcc`.
+Local: `sudo apt install gcc-mingw-w64-x86-64 gcc-mingw-w64-i686 && make`. Without MinGW: `tools/syntax-check/check.sh` type-checks everything against stub headers.
 
-## Run
-`WinShell.exe` – starts the taskbar. `--restart` (used by the power menu), `--open <path>`.
-Only one instance runs (mutex `WinShell.Taskbar.Mutex`).
+## Latest update (20 requests + analog clock, multi-select, title-bar icon sizes)
+The previous GitHub build compiled with no errors; its one real warning (the WinEvent callback type) is fixed and the harmless indentation warnings are silenced.
 
-## What is ported
-| Area | Status |
-|---|---|
-| config.json load/save, all default keys, migrations, live reload on file change | done |
-| Themes (12 built-in + `custom_themes`), accent, bar colour, adaptive text colours, scale, fonts | done |
-| Glass look (gradient + gloss + hairlines), layered opacity, rounded bar, detach | done |
-| Taskbar: position top/bottom, align left/centre/right, pinned apps, running windows grouped by exe | done |
-| Shell-hook + timer window tracking, flashing windows, active underline, icon accent colour | done |
-| Click to launch/minimise/restore, window list for multi-window apps, middle-click launch | done |
-| Drag to reorder pinned apps (saved to config) | done |
-| Right-click menus (entry menu, bar menu), pin/unpin, always on top, end task, open file location | done |
-| Clock (format, India/system/custom timezone, offset), show-desktop button | done |
-| Tray icons grabbed from the Wine tray, click / right-click / double-click forwarded | done |
-| Hide Wine taskbar, reserve work area (restored on exit) | done |
-| Full-screen / maximised handling (`show`/`resize`/`hide`), auto-hide, edge reveal + fade | done |
-| Start menu: app list (Start Menu .lnk scan + built-ins + `start_apps`), search, Run, recent / most used, pinned tiles (medium/wide/large), rail, power menu, add app | done |
-| Autostart (`autostart` -> HKCU Run key), single instance | done |
+| # | Request | Where |
+|---|---|---|
+| 1 | Add programs to right-pane links from a folder or the Start list, custom text | Start panel > Categories and dividers > Right pane links (click a name to edit it); Start tiles and app list accept the same |
+| 2 | Categories and divider lines with thickness bar | Same page, for the Start app list, Start tiles and right-pane links; v / ^ reorder, drag the divider bar for thickness |
+| 3 | Set the default taskbar | Settings > Startup and user > Default taskbar: renames `C:\windows\wfm.exe` to `wfm_original.exe`, creates a shortcut in the Start list, copies WinShell to `wfm.exe`; "Restore" undoes it |
+| 4 | "Where to apply" multiple choice | Icon shapes, first-letter badges, pill style, glass, rounded corners each have target chips (taskbar, Start list, tiles, power bar, desktop, tray, settings, title bar...) |
+| 5 | Transparency bars | Appearance > Transparency: running app windows, title bars, full Start panel, app list, tiles, power bar |
+| 6 | Animations | Appearance > Animations: bounce, fade / zoom / slide / pop, minimise, maximise, restore, open, close. New windows are found by polling (Wine-safe) |
+| 7 | Toggle groups instead of drop-downs; icons in Settings | Every choice is now a toggle group (wraps to several lines); navigation items have icons |
+| 8 | Profile picture | Start panel > Profile picture and name: shape, border thickness bar, name font; resize in the layout editor |
+| 9 | Taskbar length, background image, search height, text | Taskbar page; text and buttons: Taskbar > Buttons and text (also movable in the layout editor); desktop widget text colour |
+| 10 | Random shuffles | Wine controls, desktop tiles, desktop shortcuts, Start app list, Start tiles |
+| 11 | DWM | Own page group: backdrop, blur, dark mode, corners, caption / border colour, shadows (Windows 10/11; Wine ignores most) |
+| 12 | Title bar bug after minimise / restore | Fixed: the bar was flip-flopping between topmost and normal; now it is placed just above its window, re-synced instantly on minimise / restore / focus / move |
+| 13 | Start panel opening position per direction | Start panel sizes: distance from the taskbar up / down / left / right + slide distance |
+| 14 | Close Start on outside click | Works for app windows, taskbar, desktop and desktop shortcuts (mouse polling) |
+| 15 | Colour presets | Every colour setting opens a 48-colour palette (+ More colours, Default) |
+| 16 | Running app marks | Taskbar: line thickness (up to whole-button highlight), colour (app / chosen / random), separate button per window |
+| 17 | Taskbar icons | Notification / quick panel button, 4 custom image buttons, desktop / normal mode button |
+| 18 | Change any app's icon by an image | Right-click a taskbar button or Start item > Change icon (image); fake apps; desktop items |
+| 19 | Auto-hide | The bar appears only while the pointer is on the reveal bar |
+| 20 | Size modes | 1x1, 2x2, 3x3, 4x4, 5x5, 6x6, 1x2, 2x4, 3x6 for Start tiles and desktop items (right-click > Size) |
+| + | Analog clock | Desktop: circle or square, optional second hand, transparency |
+| + | Multi-select on the desktop | Drag a box, Ctrl / Shift-click, or "Selection mode"; move, lock, resize modes, remove as a group |
+| + | Title bar icon sizes | Title bar page: window icon, minimise, maximise, close, pin / snap / roll-up sizes |
 
-## Not ported yet (config keys are kept, but no UI/behaviour)
-Settings window, setup wizard, built-in file manager (Explorer is launched instead),
-desktop icons / wallpaper, window title-bar skin overlay + skin themes, custom cursors,
-touch keyboard (button launches `osk.exe`), hover/window previews (the button shows a window list),
-reveal strip, floating reveal icon, tile drag-and-drop and shuffle, wallpaper-blur glass,
-themed owner-drawn menus (standard Windows popup menus are used), account photo.
-`Settings` in the Start rail opens `config.json` in Notepad.
-
-## Layout
-```
-src/json.c      JSON parser/writer (output identical to Python json.dump indent=2)
-src/config.c    defaults + load/save
-src/util.c      colours, clock, .lnk parser, paths
-src/theme.c     themes, px(), bar/work rects
-src/gdi.c       fonts, alpha, gradients, glass cache
-src/icons.c     icon extraction + accent colour
-src/tray.c      Wine tray host
-src/taskbar.c   the taskbar window
-src/startmenu.c the Start menu
-src/app.c       run/popup/reload/shutdown glue
-src/main.c      entry point
-```
+## Honest limits
+- Not run on a real Wine/Windows machine; only compiled in CI and type-checked here. Send the `build-log` artifact or any odd behaviour.
+- Running-window transparency uses layered windows; a few programs ignore it.
+- Minimise / maximise / restore animations run when WinShell triggers them (taskbar, title bar, menus), not for a program minimising itself.
+- DWM options are honoured on Windows 10/11; Wine ignores most of them.
+- Default taskbar copies WinShell over `C:\windows\wfm.exe` (the original is kept); it needs write access there.

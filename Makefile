@@ -2,7 +2,7 @@
 #   Linux/macOS cross-compile:  make            (needs gcc-mingw-w64-x86-64 / -i686)
 #   Windows (MSYS2 MinGW):      make CC=gcc WINDRES=windres
 SRC      := $(wildcard src/*.c)
-CFLAGS   ?= -O2 -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-cast-function-type -D_UNICODE -DUNICODE
+CFLAGS   ?= -O2 -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-cast-function-type -Wno-misleading-indentation -D_UNICODE -DUNICODE
 LDFLAGS  ?= -mwindows -static -static-libgcc -s
 LIBS     := -luser32 -lgdi32 -lshell32 -lmsimg32 -lcomdlg32 -ladvapi32 -lkernel32
 

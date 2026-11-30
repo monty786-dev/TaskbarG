@@ -12,30 +12,38 @@ Command line: `WinShell.exe [--game] [--restart] [--open <path>]`.
 
 Local: `sudo apt install gcc-mingw-w64-x86-64 gcc-mingw-w64-i686 && make`. Without MinGW: `tools/syntax-check/check.sh` type-checks everything against stub headers.
 
-## Latest update (15 requests)
+## Latest update (20 requests + analog clock, multi-select, title-bar icon sizes)
+The previous GitHub build compiled with no errors; its one real warning (the WinEvent callback type) is fixed and the harmless indentation warnings are silenced.
+
 | # | Request | Where |
 |---|---|---|
-| 1 | Fake apps (image icon only) and "WinShell Settings" as an app | Settings > Apps > Fake and built-in apps: add an image, name it, optionally point it at a program or `winshell:settings`. Add any fake or built-in app (Settings, Game mode, desktop switch, layout editor) to the Start list, tiles, taskbar, desktop or tray |
-| 2 | Start panel parts behind the taskbar; elements that would not move | The taskbar now stays just below an open Start panel / preview instead of covering it. Moving is done in the new editor window (no window-edge limits) |
-| 3 | Special editor window | Taskbar menu > Layout editor... (or Settings > Layout editor): live preview of the taskbar or Start panel, zoom/pan, drag to move, corner square to resize, switches for visible (add/delete), auto position, auto size, sliders for X/Y/width/height, icon image, colour, reset, add a program |
-| 4 | Close Start when clicking elsewhere (on/off) | Start panel > "Close the Start panel when clicking anywhere else" |
-| 5 | App list and tiles views | Start panel: App list view = list / 2 columns / grid 2-5 / tiles (8 sizes); Pinned items view = tiles / grid 2-5 / 2 columns |
-| 6 | Open-app animation in Wine / Winlator | New windows are now found by polling (the shell hook is unreliable in Wine) and animated after their position settles |
-| 7 | Auto-hide only with the reveal bar | The auto-hide switch lives in Reveal bar and only works while the reveal bar is on |
-| 8 | Widget transparency and custom tiles | Widget / tile visibility 0-100 % (global slider, per-item menu), **image tiles**, app tiles |
-| 9 | Better game mode | Intro fade and slide-in, smooth selection scaling, cross-fading backgrounds, text slide, pulsing selection, hint bar |
-| 10 | Title bar | Bar stays directly above its window and is raised with it on focus change; real app icon (taken from the program's exe); title / icon / buttons alignment (left, middle, right); your own button icons; create and save title bar themes |
-| 11 | Toggle button groups | Short choice lists are shown as segmented button groups in Settings |
-| 12 | Backup and restore | Settings > Startup and user: one `.wsbk` file with settings, every image/icon the settings use, shortcuts, and the Wine / user Desktop shortcuts |
-| 13 | Desktop / normal mode button | Taskbar element and Start panel button (hidden by default; enable in the layout editor or Settings) |
-| 14 | OS theme in Personalization, random for all OS settings | Personalization: OS theme + Apply, **Random OS theme**, **Random everything** |
-| 15 | Icon shapes | Fill colour, first-letter badges for apps without an icon, **pill style** (buttons, switches, labels become colour-filled text-sized shapes) with a random colour shuffle |
-
-Earlier features are unchanged.
+| 1 | Add programs to right-pane links from a folder or the Start list, custom text | Start panel > Categories and dividers > Right pane links (click a name to edit it); Start tiles and app list accept the same |
+| 2 | Categories and divider lines with thickness bar | Same page, for the Start app list, Start tiles and right-pane links; v / ^ reorder, drag the divider bar for thickness |
+| 3 | Set the default taskbar | Settings > Startup and user > Default taskbar: renames `C:\windows\wfm.exe` to `wfm_original.exe`, creates a shortcut in the Start list, copies WinShell to `wfm.exe`; "Restore" undoes it |
+| 4 | "Where to apply" multiple choice | Icon shapes, first-letter badges, pill style, glass, rounded corners each have target chips (taskbar, Start list, tiles, power bar, desktop, tray, settings, title bar...) |
+| 5 | Transparency bars | Appearance > Transparency: running app windows, title bars, full Start panel, app list, tiles, power bar |
+| 6 | Animations | Appearance > Animations: bounce, fade / zoom / slide / pop, minimise, maximise, restore, open, close. New windows are found by polling (Wine-safe) |
+| 7 | Toggle groups instead of drop-downs; icons in Settings | Every choice is now a toggle group (wraps to several lines); navigation items have icons |
+| 8 | Profile picture | Start panel > Profile picture and name: shape, border thickness bar, name font; resize in the layout editor |
+| 9 | Taskbar length, background image, search height, text | Taskbar page; text and buttons: Taskbar > Buttons and text (also movable in the layout editor); desktop widget text colour |
+| 10 | Random shuffles | Wine controls, desktop tiles, desktop shortcuts, Start app list, Start tiles |
+| 11 | DWM | Own page group: backdrop, blur, dark mode, corners, caption / border colour, shadows (Windows 10/11; Wine ignores most) |
+| 12 | Title bar bug after minimise / restore | Fixed: the bar was flip-flopping between topmost and normal; now it is placed just above its window, re-synced instantly on minimise / restore / focus / move |
+| 13 | Start panel opening position per direction | Start panel sizes: distance from the taskbar up / down / left / right + slide distance |
+| 14 | Close Start on outside click | Works for app windows, taskbar, desktop and desktop shortcuts (mouse polling) |
+| 15 | Colour presets | Every colour setting opens a 48-colour palette (+ More colours, Default) |
+| 16 | Running app marks | Taskbar: line thickness (up to whole-button highlight), colour (app / chosen / random), separate button per window |
+| 17 | Taskbar icons | Notification / quick panel button, 4 custom image buttons, desktop / normal mode button |
+| 18 | Change any app's icon by an image | Right-click a taskbar button or Start item > Change icon (image); fake apps; desktop items |
+| 19 | Auto-hide | The bar appears only while the pointer is on the reveal bar |
+| 20 | Size modes | 1x1, 2x2, 3x3, 4x4, 5x5, 6x6, 1x2, 2x4, 3x6 for Start tiles and desktop items (right-click > Size) |
+| + | Analog clock | Desktop: circle or square, optional second hand, transparency |
+| + | Multi-select on the desktop | Drag a box, Ctrl / Shift-click, or "Selection mode"; move, lock, resize modes, remove as a group |
+| + | Title bar icon sizes | Title bar page: window icon, minimise, maximise, close, pin / snap / roll-up sizes |
 
 ## Honest limits
-- Not run on a real Wine/Windows machine; the code is type-checked only. Send the `build-log` artifact or any odd behaviour and I will fix it.
-- Pill style covers Settings, the layout editor and the taskbar (clock, search box, window titles). The Start panel keeps normal shapes.
-- Open-app animation moves the window after it appears; a window that repositions itself again can fight it. Closing animations only run when closing from WinShell.
-- In the layout editor, vertical taskbars use "along / across the bar" for X / Y.
-- Backups copy images, icons, .lnk and .url files; programs (.exe) are not copied.
+- Not run on a real Wine/Windows machine; only compiled in CI and type-checked here. Send the `build-log` artifact or any odd behaviour.
+- Running-window transparency uses layered windows; a few programs ignore it.
+- Minimise / maximise / restore animations run when WinShell triggers them (taskbar, title bar, menus), not for a program minimising itself.
+- DWM options are honoured on Windows 10/11; Wine ignores most of them.
+- Default taskbar copies WinShell over `C:\windows\wfm.exe` (the original is kept); it needs write access there.

@@ -50,8 +50,8 @@ W_(BOOL) OffsetRect(RECT *, int, int); W_(BOOL) InflateRect(RECT *, int, int); W
 W_(BOOL) EqualRect(const RECT *, const RECT *); W_(BOOL) SetRect(RECT *, int, int, int, int);
 W_(int) GetKeyState(int); W_(BOOL) ShowScrollBar(HWND, int, BOOL); W_(BOOL) EnableWindow(HWND, BOOL);
 W_(HWND) WindowFromPoint(POINT); W_(BOOL) IsChild(HWND, HWND); W_(HHOOK) SetWindowsHookExW(int, void *, HINSTANCE, DWORD);
-typedef void (CALLBACK *WINEVENTPROC)(HANDLE, DWORD, HWND, LONG, LONG, DWORD, DWORD);
-W_(HANDLE) SetWinEventHook(DWORD, DWORD, HMODULE, WINEVENTPROC, DWORD, DWORD, DWORD); W_(BOOL) UnhookWinEvent(HANDLE);
+typedef void (CALLBACK *WINEVENTPROC)(HWINEVENTHOOK, DWORD, HWND, LONG, LONG, DWORD, DWORD);
+W_(HWINEVENTHOOK) SetWinEventHook(DWORD, DWORD, HMODULE, WINEVENTPROC, DWORD, DWORD, DWORD); W_(BOOL) UnhookWinEvent(HWINEVENTHOOK);
 W_(LRESULT) SendNotifyMessageW(HWND, UINT, WPARAM, LPARAM); W_(BOOL) AdjustWindowRectEx(RECT *, DWORD, BOOL, DWORD);
 /* gdi32 */
 W_(HGDIOBJ) SelectObject(HDC, HGDIOBJ); W_(BOOL) DeleteObject(HGDIOBJ); W_(HGDIOBJ) GetStockObject(int);
@@ -87,3 +87,5 @@ typedef struct { DWORD cbSize, fMask; HWND hwnd; LPCWSTR lpVerb, lpFile, lpParam
 W_(BOOL) ShellExecuteExW(SHELLEXECUTEINFOW *); W_(DWORD) WaitForSingleObject(HANDLE, DWORD);
 
 W_(HBITMAP) CreateBitmap(int, int, UINT, UINT, const void *); W_(HICON) CreateIconIndirect(ICONINFO *); W_(BOOL) CopyFileW(LPCWSTR, LPCWSTR, BOOL); W_(BOOL) GetSaveFileNameW(OPENFILENAMEW *); W_(DWORD) GetFileSize(HANDLE, LPDWORD); W_(BOOL) SHCreateDirectoryExW_(void);
+
+W_(BOOL) MoveFileW(LPCWSTR, LPCWSTR); W_(BOOL) SetFileAttributesW(LPCWSTR, DWORD);

@@ -236,3 +236,6 @@ typedef struct { POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize, ptM
 #define VK_HOME 36
 #define VK_END 35
 #define OFN_OVERWRITEPROMPT 2
+
+#define EVENT_SYSTEM_MINIMIZESTART 0x16
+#define EVENT_SYSTEM_MINIMIZEEND 0x17

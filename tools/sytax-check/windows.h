@@ -23,7 +23,7 @@ typedef DWORD *LPDWORD; typedef unsigned int *PUINT; typedef int *LPINT; typedef
 #define DECL_H(n) typedef struct n##__ *n
 DECL_H(HWND); DECL_H(HDC); DECL_H(HBITMAP); DECL_H(HBRUSH); DECL_H(HPEN); DECL_H(HFONT); DECL_H(HRGN);
 DECL_H(HICON); DECL_H(HCURSOR); DECL_H(HINSTANCE); DECL_H(HMENU); DECL_H(HKEY);
-DECL_H(HPALETTE); DECL_H(HMONITOR); DECL_H(HHOOK); DECL_H(HGLOBAL);
+DECL_H(HPALETTE); DECL_H(HMONITOR); DECL_H(HHOOK); DECL_H(HGLOBAL); DECL_H(HWINEVENTHOOK);
 typedef void *HGDIOBJ; typedef HINSTANCE HMODULE; typedef int INT; typedef void *HLOCAL;
 typedef struct { LONG left, top, right, bottom; } RECT;
 typedef struct { LONG x, y; } POINT;

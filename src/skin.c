@@ -53,7 +53,7 @@ typedef struct {
     HICON ic; wchar_t exe[MAX_PATH]; DWORD ic_t; int was_iconic;
     RECT last; wchar_t title[128]; int active, was_zoomed, shaded, drag; POINT drag_start; RECT drag_rect; RECT saved; int snap;
 } Skin;
-void winalpha_tick(void); void winalpha_restore(void); void dwm_tick(void);
+void winalpha_tick(void); void winalpha_restore(void);
 static Skin g_sk[MAX_SK]; static int g_nsk; static int g_tick, g_settle; static HWINEVENTHOOK g_hook1, g_hook2, g_hook3; static int g_inited;
 
 static int hide_native(void) { return cfg_bool("skin_hide_native"); }
@@ -96,14 +96,17 @@ static int bar_rect_for(Skin *s, RECT *out) {
 static int is_top(HWND h) { return (GetWindowLongPtrW(h, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0; }
 /* Keep the bar directly above its window and below everything that is above the window.
  * Inserting after a topmost window would make the bar topmost, so that case uses the top of its own band. */
+/* Z-order. The bar is OWNED by its target (created with the target as parent): Windows keeps an owned window
+ * directly above its owner and brings the pair forward together on activate, minimise and restore. So we only
+ * match the topmost band; a non-topmost bar never sits in the topmost band, so it cannot cover other windows.
+ * g_zo is a re-entrancy guard: our own SetWindowPos calls generate events that call back into this code. */
+static int g_zo;
 static void place_above(Skin *s) {
-    if (!s->ov || !IsWindow(s->target)) return; UINT f = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
-    int ttop = is_top(s->target); HWND band = ttop ? HWND_TOPMOST : HWND_NOTOPMOST;
-    if (is_top(s->ov) != ttop) SetWindowPos(s->ov, band, 0, 0, 0, 0, f);
-    HWND prev = GetWindow(s->target, GW_HWNDPREV);
-    if (prev == s->ov) return;                                   /* already right above the window */
-    if (!prev || (!ttop && is_top(prev))) { SetWindowPos(s->ov, band, 0, 0, 0, 0, f); return; }
-    SetWindowPos(s->ov, prev, 0, 0, 0, 0, f);
+    if (g_zo || !s->ov || !IsWindow(s->target) || !IsWindow(s->ov)) return;
+    g_zo = 1;
+    int ttop = is_top(s->target), otop = is_top(s->ov);
+    if (ttop != otop) SetWindowPos(s->ov, ttop ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    g_zo = 0;
 }
 static void set_ov_alpha(Skin *s) {
     int a = cfg_int("skin_alpha"); LONG_PTR ex = GetWindowLongPtrW(s->ov, GWL_EXSTYLE);
@@ -147,7 +150,7 @@ static void add_skin(HWND t) {
     if (g_nsk >= MAX_SK) return;
     Skin *s = &g_sk[g_nsk]; memset(s, 0, sizeof *s); s->target = t; s->hover = B_NONE; s->down = B_NONE; s->click_btn = B_NONE;
     apply_native(s); RECT b; if (!bar_rect_for(s, &b)) return;
-    s->ov = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, CLASS_NAME, L"", WS_POPUP, b.left, b.top, b.right - b.left, b.bottom - b.top, NULL, NULL, GetModuleHandleW(NULL), NULL);
+    s->ov = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, CLASS_NAME, L"", WS_POPUP, b.left, b.top, b.right - b.left, b.bottom - b.top, s->target, NULL, GetModuleHandleW(NULL), NULL);
     if (!s->ov) { restore_native(s); return; }
     g_nsk++; set_ov_alpha(s); sync_pos(s, 1); place_above(s); ShowWindow(s->ov, SW_SHOWNA); keep_inside(s);
 }
@@ -324,7 +327,7 @@ void winalpha_tick(void) {
 }
 
 void skin_tick(void) {
-    g_tick++; winalpha_tick(); dwm_tick();
+    g_tick++; winalpha_tick();
     if (!g_inited || !cfg_bool("skin_enabled")) return;
     if (g_tick % 6 == 0) EnumWindows(enum_cb, 0);
     HWND fg = GetForegroundWindow(); int settle = g_settle > 0; if (settle) g_settle--;

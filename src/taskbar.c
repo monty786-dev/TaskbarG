@@ -794,7 +794,7 @@ void bar_apply(void) {
     if (!g_bar_hwnd) return;
     RECT b = bar_rect(); g_final = b; int w = rw(&b), h = b.bottom - b.top;
     if (!g_bar_hidden && !anim_busy(g_bar_hwnd)) SetWindowPos(g_bar_hwnd, HWND_TOPMOST, b.left, b.top, w, h, SWP_NOACTIVATE);
-    if (corner_on("taskbar") && cfg_int("corner_radius") > 0 && strcmp(cfg_str("bar_style"), "raised")) { int r = px(cfg_int("corner_radius")) * 2; SetWindowRgn(g_bar_hwnd, CreateRoundRectRgn(0, 0, w + 1, h + 1, r, r), TRUE); }
+    if (corner_on("taskbar") && cfg_int("corner_radius") > 0 && strcmp(cfg_str("bar_style"), "raised")) { int r = corner_px(w, h); SetWindowRgn(g_bar_hwnd, CreateRoundRectRgn(0, 0, w + 1, h + 1, r, r), TRUE); }
     else SetWindowRgn(g_bar_hwnd, NULL, TRUE);
     apply_work_area(); apply_glass(g_bar_hwnd, glass_on("taskbar"), cfg_int("glass_opacity"));
     HWND wine = FindWindowW(L"Shell_TrayWnd", NULL);

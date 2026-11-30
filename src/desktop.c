@@ -188,7 +188,7 @@ static void item_menu(int idx) {
     const wchar_t *lab[40]; int id[40], fl[40], n = 0;
     #define ADD(i, t, f) do { lab[n] = (t); id[n] = (i); fl[n] = (f); n++; } while (0)
     if (strcmp(type, "widget")) ADD(1, L"Open", 0); ADD(2, lk ? L"Unlock this item" : L"Lock this item", 0); ADD(-1, NULL, 0);
-    ADD(3, L"Size: small icon", 0); { static wchar_t szl[9][24]; for (int k = 0; k < 9; k++) { int sa, sb; size_mode_parse(SIZE_MODES[k], &sa, &sb); _snwprintf(szl[k], 24, L"Size: %d x %d", sa, sb); ADD(30 + k, szl[k], 0); } }
+    ADD(3, L"Size: small icon", 0); { static wchar_t szl[12][24]; for (int k = 0; k < 12; k++) { int sa, sb; size_mode_parse(SIZE_MODES[k], &sa, &sb); _snwprintf(szl[k], 24, L"Size: %d x %d", sa, sb); ADD(30 + k, szl[k], 0); } }
     if (!strcmp(type, "widget") || !strcmp(type, "tile") || !strcmp(type, "image")) { ADD(-1, NULL, 0); ADD(11, L"More transparent (-10%)", 0); ADD(12, L"Less transparent (+10%)", 0); ADD(13, L"Fully transparent (0%)", 0); ADD(14, L"Fully visible (100%)", 0); }
     if (strcmp(type, "widget")) { ADD(7, !strcmp(type, "image") ? L"Change picture..." : L"Change icon...", 0); ADD(8, L"Pin to Start", 0); ADD(9, L"Add to tray", 0); } ADD(-1, NULL, 0); ADD(10, L"Remove from desktop", 0);
     #undef ADD
@@ -196,7 +196,7 @@ static void item_menu(int idx) {
     switch (cmd) {
     case 1: app_run(wp, NULL, SW_SHOWNORMAL); break; case 2: json_put(it, "lock", json_bool(!lk)); break;
     case 3: set_size(it, 1, 1); break;
-    case 30: case 31: case 32: case 33: case 34: case 35: case 36: case 37: case 38: { int sa, sb; size_mode_parse(SIZE_MODES[cmd - 30], &sa, &sb); si(it, "w", sa * cell()); si(it, "h", sb * cell()); break; }
+    case 30: case 31: case 32: case 33: case 34: case 35: case 36: case 37: case 38: case 39: case 40: case 41: { int sa, sb; size_mode_parse(SIZE_MODES[cmd - 30], &sa, &sb); si(it, "w", sa * cell()); si(it, "h", sb * cell()); break; }
     case 7: if (pick("img", buf, 320)) json_put(it, "icon", json_str(buf)); break;
     case 8: { JNode *p = cfg_node("start_pins"); if (p && !cfg_list_has("start_pins", gs(it, "path"))) json_push(p, json_str(gs(it, "path"))); break; }
     case 9: tray_add_app(wp); break; case 10: remove_item(idx); return;
@@ -206,15 +206,15 @@ static void item_menu(int idx) {
     if (cmd > 0) { app_save(); InvalidateRect(g_w, NULL, FALSE); }
 }
 static void group_menu(void) {
-    static wchar_t szl[9][24]; const wchar_t *lab[20]; int id[20], fl[20], n = 0; wchar_t head[48]; _snwprintf(head, 48, L"%d items selected", selcount());
+    static wchar_t szl[12][24]; const wchar_t *lab[20]; int id[20], fl[20], n = 0; wchar_t head[48]; _snwprintf(head, 48, L"%d items selected", selcount());
     #define ADD(i, t, f) do { lab[n] = (t); id[n] = (i); fl[n] = (f); n++; } while (0)
     ADD(0, head, MF_GRAYED); ADD(-1, NULL, 0); ADD(1, L"Lock selected", 0); ADD(2, L"Unlock selected", 0); ADD(-1, NULL, 0);
-    for (int k = 0; k < 9; k++) { int sa, sb; size_mode_parse(SIZE_MODES[k], &sa, &sb); _snwprintf(szl[k], 24, L"Size: %d x %d", sa, sb); ADD(20 + k, szl[k], 0); }
+    for (int k = 0; k < 12; k++) { int sa, sb; size_mode_parse(SIZE_MODES[k], &sa, &sb); _snwprintf(szl[k], 24, L"Size: %d x %d", sa, sb); ADD(20 + k, szl[k], 0); }
     ADD(-1, NULL, 0); ADD(3, L"Remove selected", 0); ADD(4, L"Clear selection", 0); ADD(5, L"Select all", 0);
     #undef ADD
     int cmd = app_popup(g_w, lab, id, fl, n, TPM_RETURNCMD | TPM_RIGHTBUTTON, POPUP_CUR, POPUP_CUR); int cnt = count();
     if (cmd == 1 || cmd == 2) { for (int i = 0; i < cnt && i < 512; i++) if (g_selm[i]) { JNode *q = item_at(i); if (q) json_put(q, "lock", json_bool(cmd == 1)); } }
-    else if (cmd >= 20 && cmd <= 28) { int sa, sb; size_mode_parse(SIZE_MODES[cmd - 20], &sa, &sb); for (int i = 0; i < cnt && i < 512; i++) if (g_selm[i]) { JNode *q = item_at(i); if (q && !locked(q)) { si(q, "w", sa * cell()); si(q, "h", sb * cell()); } } }
+    else if (cmd >= 20 && cmd <= 31) { int sa, sb; size_mode_parse(SIZE_MODES[cmd - 20], &sa, &sb); for (int i = 0; i < cnt && i < 512; i++) if (g_selm[i]) { JNode *q = item_at(i); if (q && !locked(q)) { si(q, "w", sa * cell()); si(q, "h", sb * cell()); } } }
     else if (cmd == 3) { for (int i = (cnt < 512 ? cnt : 512) - 1; i >= 0; i--) if (g_selm[i]) remove_item(i); }
     else if (cmd == 4) selclear(); else if (cmd == 5) desktop_select_all();
     if (cmd > 0) { app_save(); InvalidateRect(g_w, NULL, FALSE); }

@@ -96,6 +96,10 @@ int px(double v) {
 
 void screen_size(int *w, int *h) { *w = GetSystemMetrics(SM_CXSCREEN); *h = GetSystemMetrics(SM_CYSCREEN); }
 
+int corner_px(int w, int h) {
+    int m = w < h ? w : h, p = cfg_int("corner_radius"); if (p < 0) p = 0; if (p > 50) p = 50;
+    return m * p / 50;                     /* 50 % of the shorter side = a circle for a square */
+}
 int bar_vertical(void) { const char *p = cfg_str("position"); return !strcmp(p, "left") || !strcmp(p, "right"); }
 
 static void bar_margins(int *gap, int *mar) {

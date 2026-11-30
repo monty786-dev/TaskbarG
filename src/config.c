@@ -39,7 +39,7 @@ static const Def DEFAULTS[] = {
     O("elements"), A("tray_apps",""), A("fake_apps",""), A("pane_links",""), A("list_custom",""), O("icon_overrides"), O("list_colors"), O("texts"), O("bar_buttons"),
     A("icon_shape_on","taskbar|startlist|tiles|desktop|tray"), A("pills_on","taskbar|settings|start|titlebar|powerbar"), A("letter_on","taskbar|startlist|tiles|desktop|tray"),
     A("glass_on","taskbar|start|settings|preview"), A("corner_on","taskbar|start|settings|titlebar"),
-    I("window_alpha",100), I("skin_alpha",100), I("start_alpha",100), I("list_bg_alpha",0), I("tiles_bg_alpha",0), I("rail_bg_alpha",100),
+    I("window_alpha",100), I("quick_cols",4), I("quick_rows",3), I("skin_alpha",100), I("start_alpha",100), I("list_bg_alpha",0), I("tiles_bg_alpha",0), I("rail_bg_alpha",100),
     S("avatar_shape","circle"), I("avatar_border",0), S("avatar_border_color",""), S("user_font",""), I("user_font_size",0), B("user_bold",0),
     I("bar_length",100), S("bar_bg_image",""), S("bar_bg_mode","fill"), I("bar_bg_alpha",100), I("search_h_bar",0), S("widget_text_color",""),
     I("run_line_th",3), S("run_line_mode","app"), S("run_line_color",""), I("run_line_seed",1), B("tb_ungroup",0),
@@ -87,7 +87,7 @@ static const Def DEFAULTS[] = {
     /* ---- game mode ---- */
     S("game_theme","ps5"), A("games",""), B("game_return",1), B("game_autostart",0), S("game_title","Games"),
     /* ---- misc ---- */
-    B("autostart",0), A("pinned","explorer.exe"), A("run_history",""),
+    B("autostart",0), A("autostart_apps",""), A("pinned","explorer.exe"), A("run_history",""),
 };
 
 #undef S

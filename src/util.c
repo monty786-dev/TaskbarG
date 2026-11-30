@@ -234,7 +234,7 @@ JNode *fake_app(const wchar_t *path) {
 }
 
 /* tile / icon size modes: "AxB" = A columns x B rows; old names medium / wide / large still work */
-const char *SIZE_MODES[9] = { "1x1", "2x2", "3x3", "4x4", "5x5", "6x6", "1x2", "2x4", "3x6" };
+const char *SIZE_MODES[12] = { "1x1", "2x2", "3x3", "4x4", "5x5", "6x6", "1x2", "2x4", "3x6", "2x1", "4x2", "6x3" };
 void size_mode_parse(const char *s, int *a, int *b) {
     *a = 1; *b = 1; if (!s || !*s) return;
     if (!strcmp(s, "wide")) { *a = 2; return; } if (!strcmp(s, "large")) { *a = 2; *b = 2; return; }

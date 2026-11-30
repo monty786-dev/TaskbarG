@@ -215,6 +215,7 @@ static void build_cats(void) {
 static void build_barbtns(void) {
     add(D_INFO, "", "Extra taskbar buttons and text. Turn each on with its switch, give it your own image and colour. Use the layout editor to move and resize them.", 0, 0, NULL);
     add(D_HEAD, "", "Notification / quick panel button", 0, 0, NULL); add(D_ELEM, el_id(E_NOTIF), el_label(E_NOTIF), E_NOTIF, 0, NULL);
+    add(D_SLIDER, "quick_cols", "Notification panel: columns (3-8)", 3, 8, NULL); add(D_SLIDER, "quick_rows", "Notification panel: rows (3-6)", 3, 6, NULL);
     for (int k = 0; k < 4; k++) { char key[80], hd[40]; snprintf(hd, 40, "Custom button %d", k + 1); add(D_HEAD, "", hd, 0, 0, NULL); add(D_ELEM, el_id(E_BTN1 + k), el_label(E_BTN1 + k), E_BTN1 + k, 0, NULL);
         snprintf(key, 80, "bar_buttons.btn%d.action", k + 1); add(D_STR, key, "Opens (program path, winshell:settings, winshell:game, winshell:desktop, winshell:layout)", 0, 0, NULL); }
     for (int k = 0; k < 5; k++) { char key[80], hd[40]; const char *id = k == 0 ? "tx1" : k == 1 ? "tx2" : k == 2 ? "tx3" : k == 3 ? "stx1" : "stx2"; int el = k < 3 ? E_TX1 + k : E_SM_TX1 + (k - 3);
@@ -222,6 +223,10 @@ static void build_barbtns(void) {
         snprintf(key, 80, "texts.%s.text", id); add(D_STR, key, "Text", 0, 0, NULL); snprintf(key, 80, "texts.%s.font", id); add(D_STR, key, "Font (empty = default)", 0, 0, NULL);
         snprintf(key, 80, "texts.%s.size", id); add(D_CHOICE, key, "Size", 0, 0, "0=Auto|10|12|14|16|18|20|24|28|32|40"); snprintf(key, 80, "texts.%s.bold", id); add(D_CHOICE, key, "Weight", 0, 0, "normal|bold");
         snprintf(key, 80, "texts.%s.color", id); add(D_COLOR, key, "Colour (empty = theme)", 0, 0, NULL); }
+}
+static void build_autostart(void) {
+    add(D_INFO, "", "These programs start automatically when WinShell starts. Remove a row to turn that program off.", 0, 0, NULL);
+    add_list("autostart_apps", "Add a program that starts with WinShell...", "exe");
 }
 static void build_pinned(void) { add_list("pinned", "Add a program to the taskbar...", "exe"); }
 static void build_pins(void) { add_list("start_pins", "Pin a program to Start...", "exe"); add_list("start_apps", "Add a program to the app list...", "exe"); }
@@ -241,7 +246,7 @@ static const Def D_ANIM[] = {
   H_("Restore"), B_("anim_rest_on", "Animate restoring"), C_("anim_rest_effect", "Effect", "zoom|fade|pop"), S_("anim_rest_ms", "Speed: duration (ms)", 40, 1200),
 };
 static const Def D_GLASS[] = { B_("glass", "Glass effect (translucent bars and menus)"), S_("glass_opacity", "Glass opacity %", 30, 100), S_("glass_gloss", "Gloss (top shine)", 0, 100),
-  B_("round_corners", "Rounded corners"), S_("corner_radius", "Corner roundness (px)", 0, 30),
+  B_("round_corners", "Rounded corners"), S_("corner_radius", "Corner roundness (0 = square, 50 = full circle)", 0, 50),
   H_("Where to apply"), M_("glass_on", "Glass effect on", "taskbar=Taskbar|start=Start panel|settings=Settings|preview=Previews"), M_("corner_on", "Rounded corners on", "taskbar=Taskbar|start=Start panel|settings=Settings|titlebar=Title bar") };
 static const Def D_ALPHA[] = { I_("Fade icons and text. 100 = fully visible."), H_("Taskbar"), S_("bar_icon_alpha", "Icons visibility %", 10, 100), S_("bar_text_alpha", "Text visibility %", 10, 100),
   H_("Start panel"), S_("start_icon_alpha", "Icons visibility %", 10, 100), S_("start_text_alpha", "Text visibility %", 10, 100),
@@ -297,9 +302,7 @@ static const Def D_TILES[] = { C_("tile_color_mode", "Tile colours", "multi|acce
 static const Def D_PROFILE[] = { C_("avatar_shape", "Picture shape", "circle|rounded|square"), S_("avatar_size", "Picture size (px)", 20, 120), S_("avatar_border", "Border thickness (0 = none)", 0, 14), K_("avatar_border_color", "Border colour (empty = text colour)"),
   T_("user_name", "Name"), P_("user_photo", "Picture", "img"), T_("user_font", "Name font (empty = default)"), S_("user_font_size", "Name font size (0 = automatic)", 0, 40), B_("user_bold", "Name in bold"),
   I_("The picture can also be resized in the layout editor: select the profile element and turn Auto size off.") };
-static const Def D_DWM[] = { I_("Desktop Window Manager options. Windows 10/11 honour them; Wine ignores most of these calls. dwmapi.dll is loaded only when needed."), B_("dwm_enabled", "Use these DWM settings"), B_("dwm_apply_apps", "Also apply to every program window (caption colour, corners, dark mode, backdrop)"),
-  C_("dwm_backdrop", "Backdrop material", "none|mica|acrylic|tabbed"), C_("dwm_corners", "Window corners", "default|round|small|square"), B_("dwm_dark", "Dark mode title bars"), B_("dwm_blur", "Blur behind WinShell windows"), B_("dwm_shadows", "Shadows around WinShell windows"),
-  K_("dwm_caption_color", "Caption colour (empty = default)"), K_("dwm_border_color", "Border colour (empty = default)") };
+
 static const Def D_SYSTEM[] = { B_("autostart", "Start WinShell with Windows"), T_("user_name", "User name"), P_("user_photo", "Profile picture", "img"),
   X_(A_OPEN_CFG, "Open config.json in Notepad"), H_("Default taskbar"), X_(A_DEFTB_SET, "Set WinShell as the default taskbar (C:\\windows\\wfm.exe)"), X_(A_DEFTB_RESTORE, "Restore the original taskbar"), H_("Backup and restore"),
   X_(A_BACKUP_SAVE, "Back up settings, images, icons and shortcuts to a file..."), X_(A_BACKUP_RESTORE, "Restore from a backup file..."), X_(A_RELOAD, "Reload settings from file"), X_(A_RESTART, "Restart WinShell") };
@@ -337,7 +340,7 @@ static const Page PAGES[] = {
   { "Window title bar", "Title bar", NULL, 0, build_skin },
   { "Window title bar", "Title bar exceptions", NULL, 0, build_skin_ex },
   { "Wine controls", "Wine controls", NULL, 0, build_sys },
-  { "DWM", "Desktop Window Manager", DEFS(D_DWM) },
+  { "System", "Auto-start programs", NULL, 0, build_autostart },
   { "System", "Startup and user", DEFS(D_SYSTEM) },
 };
 #define NPAGES ((int)(sizeof PAGES / sizeof PAGES[0]))

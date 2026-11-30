@@ -384,8 +384,8 @@ static COLORREF tile_color(int idx, const wchar_t *path, HICON ic, const Theme *
 }
 void shuffle_tiles(void) {
     srand(GetTickCount()); JNode *pins = cfg_node("start_pins"), *sizes = cfg_node("tile_sizes"), *cols = cfg_node("tile_colors"); if (!pins || !sizes || !cols) return;
-    for (JNode *c = pins->child; c; c = c->next) { if (!c->s) continue; int r = rand() % 100;
-        json_put(sizes, c->s, json_str(r < 55 ? "medium" : (r < 82 ? "wide" : "large")));
+    for (JNode *c = pins->child; c; c = c->next) { if (!c->s) continue; (void)0;
+        json_put(sizes, c->s, json_str(SIZE_MODES[rand() % 12]));
         COLORREF col = c_hsv(rand() % 360, 0.55 + (rand() % 30) / 100.0, 0.55 + (rand() % 35) / 100.0);
         char hx[8]; snprintf(hx, 8, "#%02X%02X%02X", GetRValue(col), GetGValue(col), GetBValue(col)); json_put(cols, c->s, json_str(hx)); }
     cfg_set_str("tile_color_mode", "custom");
@@ -627,7 +627,7 @@ static void item_menu(int kind, const wchar_t *path) {
     const wchar_t *lab[32]; int id[32], fl[32], n = 0;
     #define ADD(i, t, f) do { lab[n] = (t); id[n] = (i); fl[n] = (f); n++; } while (0)
     ADD(1, L"Open", 0); ADD(2, pinned_start ? L"Unpin from Start" : L"Pin to Start", 0); ADD(3, pinned_bar ? L"Unpin from taskbar" : L"Pin to taskbar", 0); ADD(6, L"Add to tray", 0); ADD(4, L"Open file location", 0);
-    static wchar_t szl[9][24]; if (kind == HK_TILE) { ADD(-1, NULL, 0); int a2, b2; size_mode_parse(cur, &a2, &b2); for (int k = 0; k < 9; k++) { int sa, sb; size_mode_parse(SIZE_MODES[k], &sa, &sb); _snwprintf(szl[k], 24, L"Size: %d x %d", sa, sb); ADD(20 + k, szl[k], (sa == a2 && sb == b2) ? MF_CHECKED : 0); } }
+    static wchar_t szl[12][24]; if (kind == HK_TILE) { ADD(-1, NULL, 0); int a2, b2; size_mode_parse(cur, &a2, &b2); for (int k = 0; k < 12; k++) { int sa, sb; size_mode_parse(SIZE_MODES[k], &sa, &sb); _snwprintf(szl[k], 24, L"Size: %d x %d", sa, sb); ADD(20 + k, szl[k], (sa == a2 && sb == b2) ? MF_CHECKED : 0); } }
     ADD(-1, NULL, 0); ADD(7, L"Change icon (image)...", 0); ADD(8, L"Reset icon", 0);
     if (custom) ADD(5, L"Remove from this list", 0);
     int cmd = app_popup(g_hwnd, lab, id, fl, n, TPM_RETURNCMD | TPM_RIGHTBUTTON, POPUP_CUR, POPUP_CUR);
@@ -637,7 +637,7 @@ static void item_menu(int kind, const wchar_t *path) {
     else if (cmd == 4) { wchar_t prm[MAX_PATH + 16]; _snwprintf(prm, MAX_PATH + 16, L"/select,\"%ls\"", ex); app_run(L"explorer.exe", prm, SW_SHOWNORMAL); }
     else if (cmd == 5) { list_toggle("start_apps", path); scan(); build_rows(); }
     else if (cmd == 6) tray_add_app(path);
-    else if (cmd >= 20 && cmd <= 28) { char *k = utf8_from_w(path); json_put(sizes, k, json_str(SIZE_MODES[cmd - 20])); free(k); app_save(); }
+    else if (cmd >= 20 && cmd <= 31) { char *k = utf8_from_w(path); json_put(sizes, k, json_str(SIZE_MODES[cmd - 20])); free(k); app_save(); }
     else if (cmd == 7) { char img[320]; if (pick_image_file(g_hwnd, img, 320)) icon_override_set(path, img); }
     else if (cmd == 8) icon_override_set(path, "");
     invalidate();
@@ -760,7 +760,7 @@ static void ensure_window(void) {
 static void reshape(int move) {
     int x, y, W, H; position(&x, &y, &W, &H);
     if (move) SetWindowPos(g_hwnd, HWND_TOPMOST, x, y, W, H, 0); else SetWindowPos(g_hwnd, NULL, 0, 0, W, H, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
-    if (cfg_bool("start_rounded") && corner_on("start") && !is_full()) { int r = px(cfg_int("corner_radius")) * 2; SetWindowRgn(g_hwnd, CreateRoundRectRgn(0, 0, W + 1, H + 1, r, r), TRUE); } else SetWindowRgn(g_hwnd, NULL, TRUE);
+    if (cfg_bool("start_rounded") && corner_on("start") && !is_full()) { int r = corner_px(W, H); SetWindowRgn(g_hwnd, CreateRoundRectRgn(0, 0, W + 1, H + 1, r, r), TRUE); } else SetWindowRgn(g_hwnd, NULL, TRUE);
     place_edit();
 }
 void start_apply(void) {

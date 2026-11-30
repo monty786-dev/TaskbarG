@@ -121,7 +121,7 @@ static void set_autostart(void) {
 
 void app_apply_all(void) {
     apply_fonts();
-    bar_apply(); start_apply(); skin_apply(); reveal_apply(); desktop_apply(); game_apply(); sys_apply(); dwm_apply(); set_autostart(); settings_refresh(); if (editor_hwnd() && IsWindowVisible(editor_hwnd())) InvalidateRect(editor_hwnd(), NULL, FALSE);
+    bar_apply(); start_apply(); skin_apply(); reveal_apply(); desktop_apply(); game_apply(); sys_apply(); set_autostart(); settings_refresh(); if (editor_hwnd() && IsWindowVisible(editor_hwnd())) InvalidateRect(editor_hwnd(), NULL, FALSE);
 }
 
 void app_reload(void) {

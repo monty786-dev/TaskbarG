@@ -74,6 +74,7 @@ COLORREF app_accent(void);
 Theme    app_theme(int bar);                         /* bar=1 taskbar, 0 start */
 int      px(double v);
 int      bar_vertical(void);
+int      corner_px(int w, int h);
 int      os_theme_count(void);
 const char *os_theme_name(int i);
 const char *os_theme_label(int i);
@@ -156,7 +157,7 @@ COLORREF g_mixa(COLORREF bg, COLORREF fg, int alpha_pct);
 int      img_fill(HDC dc, const wchar_t *path, int W, int H, const char *mode);   /* wallpaper */
 int      img_fill_a(HDC dc, const wchar_t *path, int W, int H, const char *mode, int alpha_pct);
 JNode   *fake_app(const wchar_t *path);
-extern const char *SIZE_MODES[9];
+extern const char *SIZE_MODES[12];
 void     size_mode_parse(const char *s, int *a, int *b);
 HICON    icon_override(const wchar_t *path);
 HICON    icon_override_key(const wchar_t *key);
@@ -190,8 +191,6 @@ void skin_init(void);
 void skin_apply(void);
 void skin_tick(void);
 void skin_sync_all(void);
-void dwm_apply(void);
-void dwm_tick(void);
 void skin_shutdown(void);
 void reveal_apply(void);
 void reveal_show(int on);

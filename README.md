@@ -12,6 +12,16 @@ Command line: `WinShell.exe [--game] [--restart] [--open <path>]`.
 
 Local: `sudo apt install gcc-mingw-w64-x86-64 gcc-mingw-w64-i686 && make`. Without MinGW: `tools/syntax-check/check.sh` type-checks everything against stub headers.
 
+## Update (this round)
+- **Title bar z-order (request 14):** the title bar is now created as an *owned* window of its target, so Windows keeps it directly above the target and brings them forward together on activate, minimise and restore. Only the topmost band is matched, so inactive bars never cover other windows. A re-entrancy guard prevents event loops. Wine's X11 driver honours owner stacking; if a particular Wine build does not, tell me the build and I will add a re-assert workaround.
+- **Round corners:** the radius is now a percentage of the shorter side (0 = square, 50 = full circle). Setting 50 on a square window gives a circle.
+- **DWM section removed.**
+- **Size modes:** 12 sizes in the drop-downs for tiles and desktop items (added 2x1, 4x2, 6x3). Shuffle picks random sizes and colours for tiles.
+- **Auto-start programs:** Settings > System > Auto-start programs. Remove a row to turn that program off.
+- **Notification panel:** columns 3-8 and rows 3-6 are set in Settings.
+
+Not done in this round: fractional sizes (.5x.5, .25x.25, .1x.1), per-icon sizes in the app list, reset-to-default buttons, installed-font picker, drag-to-move for every element type, the restore animation fix, and the custom-theme-on-change behaviour. Each of these needs its own pass.
+
 ## Latest update (20 requests + analog clock, multi-select, title-bar icon sizes)
 The previous GitHub build compiled with no errors; its one real warning (the WinEvent callback type) is fixed and the harmless indentation warnings are silenced.
 

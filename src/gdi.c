@@ -1,5 +1,7 @@
 #include "app.h"
 #include <string.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <wctype.h>
 #define towupper_ towupper
 
@@ -155,7 +157,7 @@ void g_badge(HDC dc, const wchar_t *name, RECT r, COLORREF fill) {
     g_text(dc, ch, r, DT_CENTER | DT_VCENTER | DT_SINGLELINE, c_luminance(f) > 150 ? RGB(20, 20, 20) : RGB(255, 255, 255)); SetBkMode(dc, bk); SelectObject(dc, o); DeleteObject(fnt);
 }
 void g_icon_name(HDC dc, HICON ic, const wchar_t *name, int x, int y, int size, int alpha_pct) {
-    if (cfg_bool("icon_letter") && icon_is_generic(ic) && name && name[0]) {
+    if (letter_active() && icon_is_generic(ic) && name && name[0]) {
         COLORREF f = cfg_str("icon_fill_color")[0] ? c_hex(cfg_str("icon_fill_color"), RGB(0, 120, 215)) : palette_col(hash_w(name));
         RECT r = { x, y, x + size, y + size }; if (alpha_pct >= 100) g_badge(dc, name, r, f); else { HDC mem = CreateCompatibleDC(dc); HBITMAP bmp = CreateCompatibleBitmap(dc, size, size); HGDIOBJ old = SelectObject(mem, bmp); BitBlt(mem, 0, 0, size, size, dc, x, y, SRCCOPY);
             RECT z = { 0, 0, size, size }; g_badge(mem, name, z, f); BLENDFUNCTION bf = { AC_SRC_OVER, 0, (BYTE)(255 * alpha_pct / 100), 0 }; AlphaBlend(dc, x, y, size, size, mem, 0, 0, size, size, bf); SelectObject(mem, old); DeleteObject(bmp); DeleteDC(mem); }
@@ -172,3 +174,24 @@ RECT g_pill(HDC dc, RECT slot, const wchar_t *text, int align, int active) {
     HBRUSH b = CreateSolidBrush(f); HPEN p = CreatePen(PS_SOLID, 1, f); HGDIOBJ ob = SelectObject(dc, b), op = SelectObject(dc, p); RoundRect(dc, r.left, r.top, r.right, r.bottom, h, h); SelectObject(dc, ob); SelectObject(dc, op); DeleteObject(b); DeleteObject(p);
     g_text(dc, text, r, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX, c_luminance(f) > 150 ? RGB(20, 20, 20) : RGB(255, 255, 255)); return r;
 }
+
+/* ---- custom text elements: texts.<id>.{text,font,size,bold,color}; ids tx1..tx3 (taskbar), stx1..stx2 (Start) ---- */
+typedef struct { char sig[320]; HFONT f; int w; wchar_t text[160]; } TxC;
+static TxC g_tx[5];
+static JNode *tx_node(const char *id) { JNode *o = cfg_node("texts"); return o ? json_get(o, id) : NULL; }
+static const char *tx_s(const char *id, const char *k) { JNode *n = tx_node(id), *v = n ? json_get(n, k) : NULL; return v && v->t == J_STR && v->s ? v->s : ""; }
+static int tx_n(const char *id, const char *k, int d) { JNode *n = tx_node(id), *v = n ? json_get(n, k) : NULL; return v && v->t == J_NUM ? (int)v->n : (v && v->t == J_STR && v->s && v->s[0] ? atoi(v->s) : d); }
+static TxC *tx_get(const char *id) {
+    int i = !strcmp(id, "tx1") ? 0 : !strcmp(id, "tx2") ? 1 : !strcmp(id, "tx3") ? 2 : !strcmp(id, "stx1") ? 3 : 4; TxC *t = &g_tx[i]; char sig[320];
+    int size = tx_n(id, "size", 0); if (size <= 0) size = cfg_int("font_size"); snprintf(sig, sizeof sig, "%s|%s|%d|%s|%d", tx_s(id, "text"), tx_s(id, "font"), size, tx_s(id, "bold"), px(size));
+    if (strcmp(sig, t->sig) != 0) {
+        lstrcpynA(t->sig, sig, 320); if (t->f) DeleteObject(t->f); wchar_t fn[64]; w_from_utf8_buf(tx_s(id, "font")[0] ? tx_s(id, "font") : cfg_str("font"), fn, 64); if (!fn[0]) lstrcpyW(fn, L"Segoe UI");
+        t->f = CreateFontW(-px(size), 0, 0, 0, !strcmp(tx_s(id, "bold"), "bold") ? 700 : 400, 0, 0, 0, 1, 0, 0, 5, 0, fn); w_from_utf8_buf(tx_s(id, "text"), t->text, 160);
+        HDC dc = GetDC(NULL); HGDIOBJ o = SelectObject(dc, t->f); SIZE sz = { 0, 0 }; GetTextExtentPoint32W(dc, t->text, lstrlenW(t->text), &sz); t->w = sz.cx + px(16); SelectObject(dc, o); ReleaseDC(NULL, dc);
+    }
+    return t;
+}
+const wchar_t *g_text_str(const char *id) { return tx_get(id)->text; }
+HFONT g_text_font(const char *id) { return tx_get(id)->f; }
+int g_text_w(const char *id) { TxC *t = tx_get(id); return t->text[0] ? t->w : 0; }
+COLORREF g_text_color(const char *id, COLORREF def) { return c_hex(tx_s(id, "color"), def); }

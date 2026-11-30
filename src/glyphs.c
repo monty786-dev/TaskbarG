@@ -128,6 +128,8 @@ void glyph_draw(int g, HDC dc, RECT r, COLORREF c) {
         MoveToEx(dc, cx, cy - h / 2, NULL); LineTo(dc, cx, cy + h / 2 + 1); pen_off(&p); break;
     case G_SHADE:
         pen_on(&p, dc, c, lw, 0); MoveToEx(dc, cx - h / 2, cy - h / 4, NULL); LineTo(dc, cx, cy + h / 4); LineTo(dc, cx + h / 2, cy - h / 4); pen_off(&p); break;
+    case G_BELL: { pen_on(&p, dc, c, lw, 0); Arc(dc, cx - h * 6 / 10, cy - h * 8 / 10, cx + h * 6 / 10, cy + h * 4 / 10, cx + h * 6 / 10, cy, cx - h * 6 / 10, cy);
+        MoveToEx(dc, cx - h * 6 / 10, cy - h / 10, NULL); LineTo(dc, cx - h * 8 / 10, cy + h / 2); LineTo(dc, cx + h * 8 / 10, cy + h / 2); LineTo(dc, cx + h * 6 / 10, cy - h / 10); pen_off(&p); pen_on(&p, dc, c, lw, 1); Ellipse(dc, cx - h / 8, cy + h * 6 / 10, cx + h / 8, cy + h * 9 / 10); pen_off(&p); break; }
     case G_PLAY_: { pen_on(&p, dc, c, lw, 1); POINT tri[3] = { { cx - h / 3, cy - h * 6 / 10 }, { cx - h / 3, cy + h * 6 / 10 }, { cx + h * 6 / 10, cy } }; Polygon(dc, tri, 3); pen_off(&p); break; }
     default: break;
     }

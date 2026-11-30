@@ -10,7 +10,7 @@
 
 #define CLASS_NAME L"WinShellGame"
 #define MAX_G 64
-static HWND g_w; static int g_open, g_sel, g_hover = -1, g_nbtn_hot = -1; static double g_pos; static HANDLE g_proc;
+static HWND g_w; static int g_open, g_sel, g_nbtn_hot = -1; static double g_pos; static HANDLE g_proc;
 static double g_sh[MAX_G], g_intro, g_bgfade = 1, g_txt = 1; static DWORD g_t0; static char g_bgprev[MAX_PATH * 2]; static int g_slide, g_pulse;
 static double ease(double t) { if (t < 0) t = 0; if (t > 1) t = 1; return 1 - (1 - t) * (1 - t) * (1 - t); }
 static void set_sel(int i);

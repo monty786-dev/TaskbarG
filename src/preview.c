@@ -54,6 +54,7 @@ static void rebuild(int recapture) {
 }
 
 static void draw(HDC dc, int W, int H) {
+    ui_target("taskbar");
     Theme th = app_theme(1); g_fill(dc, RC(0, 0, W, H), th.bg); SetBkMode(dc, TRANSPARENT); HGDIOBJ of = SelectObject(dc, g_font);
     wchar_t t[64]; _snwprintf(t, 64, L"%d open window%ls", g_n, g_n == 1 ? L"" : L"s"); HGDIOBJ o = SelectObject(dc, g_font_big); g_text(dc, t, RC(px(14), 0, W / 2, px(46)), DT_VCENTER | DT_SINGLELINE, th.text); SelectObject(dc, o);
     int hot = g_hover == -2; g_fill(dc, g_hdr_all, hot ? c_mix(th.bg, RGB(232, 17, 35), 0.8) : th.input); g_frame(dc, g_hdr_all, hot ? RGB(232, 17, 35) : th.active, 1);
@@ -122,7 +123,7 @@ void preview_toggle(void) {
     int W, H, sw, sh; layout(&W, &H); screen_size(&sw, &sh); RECT b = bar_rect(); POINT pt; GetCursorPos(&pt); int x, y; const char *pos = cfg_str("position");
     if (bar_vertical()) { x = !strcmp(pos, "left") ? b.right + px(8) : b.left - W - px(8); y = pt.y - H / 2; } else { x = pt.x - W / 2; y = !strcmp(pos, "top") ? b.bottom + px(8) : b.top - H - px(8); }
     if (x + W > sw - 4) x = sw - W - 4; if (x < 4) x = 4; if (y + H > sh - 4) y = sh - H - 4; if (y < 4) y = 4;
-    apply_glass(g_wnd, cfg_bool("glass"), cfg_int("glass_opacity")); SetWindowPos(g_wnd, HWND_TOPMOST, x, y, W, H, 0); g_visible = 1; ShowWindow(g_wnd, SW_SHOW); SetForegroundWindow(g_wnd);
+    apply_glass(g_wnd, glass_on("preview"), cfg_int("glass_opacity")); SetWindowPos(g_wnd, HWND_TOPMOST, x, y, W, H, 0); g_visible = 1; ShowWindow(g_wnd, SW_SHOW); SetForegroundWindow(g_wnd);
     SetTimer(g_wnd, 1, 1500, NULL); InvalidateRect(g_wnd, NULL, FALSE);
 }
 void preview_destroy(void) { if (g_wnd) { DestroyWindow(g_wnd); g_wnd = NULL; } }

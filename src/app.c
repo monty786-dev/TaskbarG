@@ -109,6 +109,7 @@ void app_record_use(const char *path) {
 }
 
 static void set_autostart(void) {
+    static int last = -1; int want = cfg_bool("autostart"); if (want == last) return; last = want;
     HKEY k; wchar_t exe[MAX_PATH], cmd[MAX_PATH + 4];
     if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", 0, KEY_SET_VALUE, &k) != ERROR_SUCCESS) return;
     if (cfg_bool("autostart")) {
@@ -119,8 +120,8 @@ static void set_autostart(void) {
 }
 
 void app_apply_all(void) {
-    apply_fonts(); g_glass_clear(); img_clear();
-    bar_apply(); start_apply(); skin_apply(); reveal_apply(); desktop_apply(); game_apply(); sys_apply(); set_autostart(); settings_refresh(); if (editor_hwnd() && IsWindowVisible(editor_hwnd())) InvalidateRect(editor_hwnd(), NULL, FALSE);
+    apply_fonts();
+    bar_apply(); start_apply(); skin_apply(); reveal_apply(); desktop_apply(); game_apply(); sys_apply(); dwm_apply(); set_autostart(); settings_refresh(); if (editor_hwnd() && IsWindowVisible(editor_hwnd())) InvalidateRect(editor_hwnd(), NULL, FALSE);
 }
 
 void app_reload(void) {
@@ -139,7 +140,7 @@ void app_shutdown(void) {
     bar_restore_work_area();
     HWND wine = FindWindowW(L"Shell_TrayWnd", NULL);
     if (wine) ShowWindow(wine, SW_SHOW);
-    skin_shutdown(); reveal_destroy(); desktop_destroy(); game_destroy(); preview_destroy(); editor_destroy(); settings_destroy(); start_destroy(); tray_close(); g_glass_clear(); icons_close();
+    skin_shutdown(); reveal_destroy(); desktop_destroy(); game_destroy(); preview_destroy(); quick_destroy(); editor_destroy(); settings_destroy(); start_destroy(); tray_close(); g_glass_clear(); icons_close();
     if (g_font) DeleteObject(g_font);
     if (g_font_big) DeleteObject(g_font_big);
     if (g_font_small) DeleteObject(g_font_small);

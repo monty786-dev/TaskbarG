@@ -14,9 +14,10 @@ static int   g_nent;
 
 typedef struct { HWND h; wchar_t exe[MAX_PATH]; wchar_t key[MAX_PATH]; } WinInfo;
 static WinInfo g_wins[MAX_WINS]; static int g_nwins;
+static struct { HWND h; unsigned n; } g_seq[MAX_WINS]; static int g_nseq; static unsigned g_seqc;
 static struct { HWND h; wchar_t exe[MAX_PATH]; } g_wexe[MAX_WINS]; static int g_nwexe;
 
-enum { H_NONE, H_START, H_SEARCH, H_DESK, H_CLOSEALL, H_TRAY, H_CLOCK, H_BAR, H_ENTRY, H_MODE };
+enum { H_NONE, H_START, H_SEARCH, H_DESK, H_CLOSEALL, H_TRAY, H_CLOCK, H_BAR, H_ENTRY, H_MODE, H_NOTIF, H_BTN1, H_BTN2, H_BTN3, H_BTN4, H_TX };
 
 static int  g_hover = H_NONE; static wchar_t g_hover_key[MAX_PATH];
 static int  g_tracking;
@@ -173,6 +174,13 @@ void bar_refresh(int force) {
         if (exe[0]) app_key(exe, g_wins[i].key, MAX_PATH);
         else _snwprintf(g_wins[i].key, MAX_PATH, L"hwnd:%ld", (long)(intptr_t)g_wins[i].h);
     }
+    if (cfg_bool("tb_ungroup")) {                       /* every window of a program gets its own taskbar button (stable order of appearance) */
+        for (int i = 0; i < g_nseq; ) { int alive = 0; for (int j = 0; j < g_nwins; j++) if (g_wins[j].h == g_seq[i].h) { alive = 1; break; } if (!alive) g_seq[i] = g_seq[--g_nseq]; else i++; }
+        unsigned sq[MAX_WINS];
+        for (int i = 0; i < g_nwins; i++) { int f = -1; for (int k = 0; k < g_nseq; k++) if (g_seq[k].h == g_wins[i].h) { f = k; break; } if (f < 0 && g_nseq < MAX_WINS) { g_seq[g_nseq].h = g_wins[i].h; g_seq[g_nseq].n = ++g_seqc; f = g_nseq++; } sq[i] = f >= 0 ? g_seq[f].n : 0; }
+        for (int i = 0; i < g_nwins; i++) { int first = 1; for (int j = 0; j < g_nwins; j++) if (j != i && !wcscmp(g_wins[j].key, g_wins[i].key) && sq[j] < sq[i]) { first = 0; break; }
+            if (!first) { wchar_t suffix[24]; _snwprintf(suffix, 24, L"#%u", sq[i]); size_t l = wcslen(g_wins[i].key); if (l + 24 < MAX_PATH) lstrcpyW(g_wins[i].key + l, suffix); } }
+    }
     int changed = 0;
     for (int i = 0; i < g_nent; i++) {
         Entry *e = &g_entries[i]; HWND tasks[MAX_TASKS]; int nt = 0; const wchar_t *first_exe = NULL;
@@ -198,7 +206,7 @@ void bar_refresh(int force) {
     for (int i = 0; i < g_nent; i++) {
         Entry *e = &g_entries[i];
         if (force || !e->hicon || now - e->icon_time > 10000) {
-            HICON ic = e->ntasks ? icon_for_window(e->tasks[0], e->path) : icon_for_file(e->path);
+            HICON ov = icon_override_key(e->key); HICON ic = ov ? ov : (e->ntasks ? icon_for_window(e->tasks[0], e->path) : icon_for_file(e->path));
             if (ic != e->hicon) { e->hicon = ic; e->has_accent = 0; changed = 1; }
             e->icon_time = now;
         }
@@ -232,27 +240,31 @@ static void do_layout(int W, int H, Layout *L) {
     if (el_show(E_DESK)) { a[E_DESK] = px(cfg_int("desk_w")); c[E_DESK] = T; }
     if (cfg_bool("show_preview_button") && el_show(E_PREVIEW)) { a[E_PREVIEW] = vert ? (int)(T * 0.8) : px(34); c[E_PREVIEW] = T; }
     if (el_show(E_MODE)) { a[E_MODE] = vert ? (int)(T * 0.8) : px(34); c[E_MODE] = T; }
+    if (el_show(E_NOTIF)) { a[E_NOTIF] = vert ? (int)(T * 0.8) : px(34); c[E_NOTIF] = T; }
+    for (int k = 0; k < 4; k++) { JNode *bb = cfg_node("bar_buttons"), *bn = bb ? json_get(bb, k == 0 ? "btn1" : k == 1 ? "btn2" : k == 2 ? "btn3" : "btn4") : NULL, *ac = bn ? json_get(bn, "action") : NULL;
+        if (el_show(E_BTN1 + k) && ac && ac->s && ac->s[0]) { a[E_BTN1 + k] = vert ? (int)(T * 0.8) : px(34); c[E_BTN1 + k] = T; } }
+    if (!vert) for (int k = 0; k < 3; k++) if (el_show(E_TX1 + k)) { int w = g_text_w(k == 0 ? "tx1" : k == 1 ? "tx2" : "tx3"); if (w > 0) { a[E_TX1 + k] = w; c[E_TX1 + k] = T; } }
     if (el_show(E_CLOCK)) { a[E_CLOCK] = vert ? clock_lines() * px(cfg_int("font_size") + 3) + px(10) : px(cfg_int("clock_w")); c[E_CLOCK] = T; }
     if (cfg_bool("tray_icons") && el_show(E_TRAY) && tray_width() > 0) { a[E_TRAY] = tray_width(); c[E_TRAY] = T; }
     /* system group, packed from the far end */
-    static const int sys[] = { E_DESK, E_PREVIEW, E_MODE, E_CLOCK, E_TRAY };
+    static const int sys[] = { E_DESK, E_PREVIEW, E_NOTIF, E_MODE, E_BTN4, E_BTN3, E_BTN2, E_BTN1, E_CLOCK, E_TRAY };
     int q = 0;
-    for (int k = 0; k < 5; k++) { int e = sys[k]; if (!a[e]) continue; int u1 = rev ? q : Lg - q - a[e]; L->r[e] = R(u1, (T - c[e]) / 2, u1 + a[e], (T - c[e]) / 2 + c[e]); q += a[e]; }
+    for (int k = 0; k < 10; k++) { int e = sys[k]; if (!a[e]) continue; int u1 = rev ? q : Lg - q - a[e]; L->r[e] = R(u1, (T - c[e]) / 2, u1 + a[e], (T - c[e]) / 2 + c[e]); q += a[e]; }
     int sys_total = q;
     /* main group: start, search, apps */
     Place ap; el_get_place(E_APPS, &ap); int icon_w = vert ? T : (int)(T * 1.15); if (!ap.autosize && ap.w > 0) icon_w = px(ap.w);
     int wanted = (!vert && cfg_bool("show_titles")) ? (icon_w > px(cfg_int("button_width")) ? icon_w : px(cfg_int("button_width"))) : icon_w;
     int widths[MAX_ENTRIES], total = 0; if (!el_show(E_APPS)) n = 0;
     for (i = 0; i < n; i++) { widths[i] = g_entries[i].ntasks ? wanted : icon_w; total += widths[i]; }
-    int fixed = a[E_START] + a[E_SEARCH], avail = Lg - sys_total - fixed; if (avail < 0) avail = 0;
+    int fixed = a[E_START] + a[E_SEARCH] + a[E_TX1] + a[E_TX2] + a[E_TX3], avail = Lg - sys_total - fixed; if (avail < 0) avail = 0;
     if (n && total > avail) { double f = (double)avail / total; for (i = 0; i < n; i++) { int w = (int)(widths[i] * f); widths[i] = w > px(28) ? w : px(28); } }
     int sum = 0; for (i = 0; i < n; i++) sum += widths[i];
     int p = 0; if (center) { p = (Lg - sys_total - (fixed + sum)) / 2; if (p < 0) p = 0; }
-    static const int mainel[] = { E_START, E_SEARCH };
-    for (int k = 0; k < 2; k++) { int e = mainel[k]; if (!a[e]) continue; int u1 = rev ? Lg - p - a[e] : p; L->r[e] = R(u1, (T - c[e]) / 2, u1 + a[e], (T - c[e]) / 2 + c[e]); p += a[e]; }
+    static const int mainel[] = { E_START, E_SEARCH, E_TX1, E_TX2, E_TX3 };
+    for (int k = 0; k < 5; k++) { int e = mainel[k]; if (!a[e]) continue; int u1 = rev ? Lg - p - a[e] : p; L->r[e] = R(u1, (T - c[e]) / 2, u1 + a[e], (T - c[e]) / 2 + c[e]); p += a[e]; }
     for (i = 0; i < n; i++) { int u1 = rev ? Lg - p - widths[i] : p; L->ent[i] = R(u1, 0, u1 + widths[i], T); p += widths[i]; }
     /* user drag offsets (relative, so they adapt to bar size) then axes swap */
-    for (int e = E_START; e <= E_MODE; e++) {
+    for (int e = E_START; e <= E_BAR_LAST; e++) {
         if (!a[e]) continue; RECT r = el_apply(e, L->r[e]);
         L->r[e] = to_client(vert, r.left, r.top, r.right, r.bottom);
     }
@@ -262,14 +274,14 @@ static void do_layout(int W, int H, Layout *L) {
 
 static int hit(int x, int y, int *idx) {
     int W, H; client(&W, &H); Layout L; do_layout(W, H, &L); *idx = -1;
-    static const struct { int e, kind; } order[] = { { E_START, H_START }, { E_SEARCH, H_SEARCH }, { E_DESK, H_DESK }, { E_PREVIEW, H_CLOSEALL }, { E_MODE, H_MODE }, { E_TRAY, H_TRAY }, { E_CLOCK, H_CLOCK } };
-    for (int k = 0; k < 7; k++) if (L.r[order[k].e].right > L.r[order[k].e].left && in_rect(&L.r[order[k].e], x, y)) return order[k].kind;
+    static const struct { int e, kind; } order[] = { { E_START, H_START }, { E_SEARCH, H_SEARCH }, { E_DESK, H_DESK }, { E_PREVIEW, H_CLOSEALL }, { E_MODE, H_MODE }, { E_NOTIF, H_NOTIF }, { E_BTN1, H_BTN1 }, { E_BTN2, H_BTN2 }, { E_BTN3, H_BTN3 }, { E_BTN4, H_BTN4 }, { E_TX1, H_TX }, { E_TX2, H_TX }, { E_TX3, H_TX }, { E_TRAY, H_TRAY }, { E_CLOCK, H_CLOCK } };
+    for (int k = 0; k < (int)(sizeof order / sizeof order[0]); k++) if (L.r[order[k].e].right > L.r[order[k].e].left && in_rect(&L.r[order[k].e], x, y)) return order[k].kind;
     if (el_show(E_APPS)) for (int i = 0; i < g_nent; i++) if (in_rect(&L.ent[i], x, y)) { *idx = i; return H_ENTRY; }
     return H_BAR;
 }
 static int kind_element(int kind) {
     switch (kind) { case H_START: return E_START; case H_SEARCH: return E_SEARCH; case H_DESK: return E_DESK; case H_CLOSEALL: return E_PREVIEW;
-        case H_TRAY: return E_TRAY; case H_MODE: return E_MODE; case H_CLOCK: return E_CLOCK; case H_ENTRY: return E_APPS; default: return -1; }
+        case H_TRAY: return E_TRAY; case H_MODE: return E_MODE; case H_NOTIF: return E_NOTIF; case H_BTN1: return E_BTN1; case H_BTN2: return E_BTN2; case H_BTN3: return E_BTN3; case H_BTN4: return E_BTN4; case H_CLOCK: return E_CLOCK; case H_ENTRY: return E_APPS; default: return -1; }
 }
 static int apps_icon_px(void) { Place p; el_get_place(E_APPS, &p); return (!p.autosize && p.h > 0) ? px(p.h) : px(cfg_int("icon_size")); }
 static COLORREF ta(const Theme *th, COLORREF c) { return g_mixa(th->bg, c, cfg_int("bar_text_alpha")); }
@@ -282,7 +294,7 @@ int bar_is_hidden(void) { return g_bar_hidden; }
 
 /* ------------------------------------------------------------- painting */
 static void hl(HDC dc, RECT r, const Theme *th, int kind /*0 hover 1 active 2 flash*/) {
-    if (cfg_bool("glass") && kind != 2) {
+    if (glass_on("taskbar") && kind != 2) {
         int dark = app_is_dark(); int alpha = kind == 0 ? (dark ? 40 : 30) : (dark ? 70 : 55);
         g_alpha(dc, r, dark ? RGB(255, 255, 255) : RGB(0, 0, 0), alpha);
     } else g_fill(dc, r, kind == 0 ? th->hover : kind == 1 ? th->active : th->flash);
@@ -332,10 +344,10 @@ static void draw_start(HDC dc, RECT r, const Theme *th, int hot) {
 static void draw_search(HDC dc, RECT r, const Theme *th, int hot) {
     int vert = bar_vertical(); COLORREF ic = el_color(E_SEARCH, th->dim); (void)ic;
     if (vert) { if (hot) hl(dc, r, th, 0); int s = (r.right - r.left) * 6 / 10; el_draw(dc, E_SEARCH, R((r.left + r.right) / 2 - s / 2, (r.top + r.bottom) / 2 - s / 2, (r.left + r.right) / 2 + s / 2, (r.top + r.bottom) / 2 + s / 2), ia(th, th->text), G_SEARCH); return; }
-    int pad = px(6); RECT b = R(r.left + px(2), r.top + pad, r.right - px(2), r.bottom - pad);
-    if (cfg_bool("ui_pills")) pill_shape(dc, b, pill_color(L"search")); else if (cfg_bool("glass")) g_alpha(dc, b, th->input, 215); else g_fill(dc, b, th->input);
+    int pad = px(6); if (cfg_int("search_h_bar") > 0) { pad = ((r.bottom - r.top) - px(cfg_int("search_h_bar"))) / 2; if (pad < 0) pad = 0; } RECT b = R(r.left + px(2), r.top + pad, r.right - px(2), r.bottom - pad);
+    if (pill_on()) pill_shape(dc, b, pill_color(L"search")); else if (glass_on("taskbar")) g_alpha(dc, b, th->input, 215); else g_fill(dc, b, th->input);
     int active = g_start_visible && cfg_bool("start_search_in_bar");
-    if (!cfg_bool("ui_pills")) g_frame(dc, b, (hot || active) ? th->accent : th->active, 1);
+    if (!pill_on()) g_frame(dc, b, (hot || active) ? th->accent : th->active, 1);
     int s = b.bottom - b.top - px(12); if (s < 8) s = 8;
     el_draw(dc, E_SEARCH, R(b.left + px(8), (b.top + b.bottom) / 2 - s / 2, b.left + px(8) + s, (b.top + b.bottom) / 2 + s / 2), ia(th, th->dim), G_SEARCH);
     const wchar_t *q = start_query(); wchar_t ph[100]; w_from_utf8_buf(cfg_str("search_text"), ph, 100);
@@ -346,7 +358,7 @@ static void draw_search(HDC dc, RECT r, const Theme *th, int hot) {
 }
 
 static void draw_icon_shaped(HDC dc, const Entry *e, int x, int y, int size, const Theme *th) {
-    const char *shape = cfg_str("icon_shape"); int pad = px(2); HRGN rgn = NULL; RECT rr = { 0, 0, 0, 0 };
+    const char *shape = icon_shape_active() ? cfg_str("icon_shape") : "none"; int pad = px(2); HRGN rgn = NULL; RECT rr = { 0, 0, 0, 0 };
     rr = R(x - pad, y - pad, x + size + pad, y + size + pad);
     if (!strcmp(shape, "circle")) rgn = CreateEllipticRgn(rr.left, rr.top, rr.right, rr.bottom);
     else if (!strcmp(shape, "rounded")) { int cr = size / 4 > 4 ? size / 4 : 4; rgn = CreateRoundRectRgn(rr.left, rr.top, rr.right + 1, rr.bottom + 1, cr, cr); }
@@ -358,24 +370,35 @@ static void draw_icon_shaped(HDC dc, const Entry *e, int x, int y, int size, con
     } else g_icon_name(dc, e->hicon, e->title[0] ? e->title : e->key, x, y, size, cfg_int("bar_icon_alpha"));
 }
 
+static COLORREF line_color(const Entry *e) {
+    const char *m = cfg_str("run_line_mode");
+    if (!strcmp(m, "color") && cfg_str("run_line_color")[0]) return c_hex(cfg_str("run_line_color"), e->accent);
+    if (!strcmp(m, "random")) { unsigned h = 5381; for (const wchar_t *p = e->key; *p; p++) h = h * 33 + (unsigned)*p; return c_hsv((double)((h * 37u + (unsigned)cfg_int("run_line_seed") * 53u) % 360u), 0.68, 0.95); }
+    return e->accent;                                                      /* according to the app's icon */
+}
 static void draw_entry(HDC dc, Entry *e, RECT r, int isz, const Theme *th, int lifted) {
     int active = entry_active(e), flashing = 0, vert = bar_vertical();
     for (int i = 0; i < e->ntasks; i++) if (is_flashing(e->tasks[i])) flashing = 1;
     if (lifted) hl(dc, r, th, 1); else if (flashing) hl(dc, r, th, 2); else if (active) hl(dc, r, th, 1);
     else if (g_hover == H_ENTRY && !wcscmp(g_hover_key, e->key)) hl(dc, r, th, 0);
     int bw = rw(&r), bh = r.bottom - r.top;
+    int thick = 0, big = 0, left_bar = !strcmp(cfg_str("position"), "left");
+    if (e->ntasks) {
+        if (!e->has_accent) { e->accent = cfg_bool("icon_accent") ? icon_accent(e->hicon, th->accent) : th->accent; e->has_accent = 1; }
+        thick = px(cfg_int("run_line_th")); if (!active) thick = thick * 2 / 3; if (thick < 1) thick = 1; int lim = vert ? bw : bh; if (thick > lim) thick = lim;
+        big = thick * 3 > lim;                                                /* thick: highlights the whole button behind icon and title */
+        if (big) { RECT lr = !vert ? R(r.left, r.bottom - thick, r.right, r.bottom) : (left_bar ? R(r.left, r.top, r.left + thick, r.bottom) : R(r.right - thick, r.top, r.right, r.bottom)); g_alpha(dc, lr, line_color(e), active ? 175 : 125); }
+    }
     int show_text = !vert && cfg_bool("show_titles") && e->ntasks && bw > isz + px(40);
     int ix = r.left + (show_text ? px(10) : (bw - isz) / 2), iy = r.top + (bh - isz) / 2;
     draw_icon_shaped(dc, e, ix, iy, isz, th);
-    if (show_text && cfg_bool("ui_pills")) { SIZE sz = { 0, 0 }; GetTextExtentPoint32W(dc, e->title, lstrlenW(e->title), &sz); int tw = sz.cx > r.right - (ix + isz + px(8)) - px(12) ? r.right - (ix + isz + px(8)) - px(12) : sz.cx; COLORREF f = pill_color(e->title); pill_shape(dc, R(ix + isz + px(4), r.top + (bh - px(22)) / 2, ix + isz + px(14) + tw + px(8), r.top + (bh + px(22)) / 2), f); g_text(dc, e->title, R(ix + isz + px(10), r.top, r.right - px(6), r.bottom), DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX, pill_text(f)); }
+    if (show_text && pill_on()) { SIZE sz = { 0, 0 }; GetTextExtentPoint32W(dc, e->title, lstrlenW(e->title), &sz); int tw = sz.cx > r.right - (ix + isz + px(8)) - px(12) ? r.right - (ix + isz + px(8)) - px(12) : sz.cx; COLORREF f = pill_color(e->title); pill_shape(dc, R(ix + isz + px(4), r.top + (bh - px(22)) / 2, ix + isz + px(14) + tw + px(8), r.top + (bh + px(22)) / 2), f); g_text(dc, e->title, R(ix + isz + px(10), r.top, r.right - px(6), r.bottom), DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX, pill_text(f)); }
     else if (show_text) g_text(dc, e->title, R(ix + isz + px(8), r.top, r.right - px(6), r.bottom), DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX, ta(th, th->text));
-    if (!e->ntasks) return;
-    if (!e->has_accent) { e->accent = cfg_bool("icon_accent") ? icon_accent(e->hicon, th->accent) : th->accent; e->has_accent = 1; }
-    int thick = px(active ? 3 : 2);
+    if (!e->ntasks || big) return;
     if (!vert) { int u0 = active ? r.left + 2 : r.left + bw / 4, u1 = active ? r.right - 2 : r.right - bw / 4;
-        g_fill(dc, R(u0, r.bottom - thick, u1, r.bottom), e->accent); if (e->ntasks > 1) g_fill(dc, R(u0 + 3, r.bottom - thick - 3, u1 - 3, r.bottom - thick - 2), e->accent); }
-    else { int left_bar = !strcmp(cfg_str("position"), "left"); int v0 = active ? r.top + 2 : r.top + bh / 4, v1 = active ? r.bottom - 2 : r.bottom - bh / 4;
-        if (left_bar) g_fill(dc, R(r.left, v0, r.left + thick, v1), e->accent); else g_fill(dc, R(r.right - thick, v0, r.right, v1), e->accent); }
+        g_fill(dc, R(u0, r.bottom - thick, u1, r.bottom), line_color(e)); if (e->ntasks > 1) g_fill(dc, R(u0 + 3, r.bottom - thick - 3, u1 - 3, r.bottom - thick - 2), line_color(e)); }
+    else { int v0 = active ? r.top + 2 : r.top + bh / 4, v1 = active ? r.bottom - 2 : r.bottom - bh / 4;
+        if (left_bar) g_fill(dc, R(r.left, v0, r.left + thick, v1), line_color(e)); else g_fill(dc, R(r.right - thick, v0, r.right, v1), line_color(e)); }
 }
 
 static void draw_clock(HDC dc, RECT r, const Theme *th) {
@@ -383,7 +406,7 @@ static void draw_clock(HDC dc, RECT r, const Theme *th) {
     if (!bar_vertical()) {
         RECT calc = r; DrawTextW(dc, g_clock_text, -1, &calc, DT_CALCRECT | DT_CENTER | DT_NOPREFIX);
         int th_ = calc.bottom - calc.top, top = r.top + ((r.bottom - r.top - th_) / 2 > 0 ? (r.bottom - r.top - th_) / 2 : 0);
-        if (cfg_bool("ui_pills")) { int tw = calc.right - calc.left, cx = (r.left + r.right) / 2; COLORREF f = pill_color(L"clock"); pill_shape(dc, R(cx - tw / 2 - px(10), top - px(4), cx + tw / 2 + px(10), top + th_ + px(4)), f); g_text(dc, g_clock_text, R(r.left, top, r.right, top + th_), DT_CENTER | DT_NOPREFIX, pill_text(f)); return; }
+        if (pill_on()) { int tw = calc.right - calc.left, cx = (r.left + r.right) / 2; COLORREF f = pill_color(L"clock"); pill_shape(dc, R(cx - tw / 2 - px(10), top - px(4), cx + tw / 2 + px(10), top + th_ + px(4)), f); g_text(dc, g_clock_text, R(r.left, top, r.right, top + th_), DT_CENTER | DT_NOPREFIX, pill_text(f)); return; }
         g_text(dc, g_clock_text, R(r.left, top, r.right, top + th_), DT_CENTER | DT_NOPREFIX, ta(th, th->text));
         return;
     }
@@ -395,7 +418,8 @@ static void draw_clock(HDC dc, RECT r, const Theme *th) {
 
 static void draw(HDC dc, int W, int H) {
     Theme th = app_theme(1); Layout L; do_layout(W, H, &L); int vert = bar_vertical();
-    if (cfg_bool("glass")) g_glass_blit(dc, 0, W, H, th.bg); else g_fill(dc, R(0, 0, W, H), th.bg);
+    if (glass_on("taskbar")) g_glass_blit(dc, 0, W, H, th.bg); else g_fill(dc, R(0, 0, W, H), th.bg);
+    if (cfg_str("bar_bg_image")[0]) { wchar_t bg[MAX_PATH]; w_from_utf8_buf(cfg_str("bar_bg_image"), bg, MAX_PATH); img_fill_a(dc, bg, W, H, cfg_str("bar_bg_mode"), cfg_int("bar_bg_alpha")); }
     SetBkMode(dc, TRANSPARENT); HGDIOBJ old_font = SelectObject(dc, g_font);
     if (!strcmp(cfg_str("bar_style"), "raised")) { g_fill(dc, R(0, 0, W, 1), RGB(223, 223, 223)); g_fill(dc, R(0, 1, W, 2), RGB(255, 255, 255)); }
     if (L.r[E_START].right > L.r[E_START].left) draw_start(dc, L.r[E_START], &th, g_hover == H_START);
@@ -416,20 +440,26 @@ static void draw(HDC dc, int W, int H) {
         el_draw(dc, E_PREVIEW, R((r.left + r.right) / 2 - s / 2, (r.top + r.bottom) / 2 - s / 2, (r.left + r.right) / 2 + s / 2, (r.top + r.bottom) / 2 + s / 2), ia(&th, th.text), G_PREVIEW); }
     if (L.r[E_MODE].right > L.r[E_MODE].left) { RECT r = L.r[E_MODE]; int on = cfg_bool("full_desktop"); if (g_hover == H_MODE || on) hl(dc, r, &th, on ? 1 : 0); int s = (r.right - r.left < r.bottom - r.top ? r.right - r.left : r.bottom - r.top) * 55 / 100;
         el_draw(dc, E_MODE, R((r.left + r.right) / 2 - s / 2, (r.top + r.bottom) / 2 - s / 2, (r.left + r.right) / 2 + s / 2, (r.top + r.bottom) / 2 + s / 2), ia(&th, on ? th.accent : th.text), G_DESK); }
+    if (L.r[E_NOTIF].right > L.r[E_NOTIF].left) { RECT r = L.r[E_NOTIF]; if (g_hover == H_NOTIF) hl(dc, r, &th, 0); int s = (r.right - r.left < r.bottom - r.top ? r.right - r.left : r.bottom - r.top) * 55 / 100;
+        el_draw(dc, E_NOTIF, R((r.left + r.right) / 2 - s / 2, (r.top + r.bottom) / 2 - s / 2, (r.left + r.right) / 2 + s / 2, (r.top + r.bottom) / 2 + s / 2), ia(&th, th.text), G_BELL); }
+    for (int k = 0; k < 4; k++) { RECT r = L.r[E_BTN1 + k]; if (r.right <= r.left) continue; if (g_hover == H_BTN1 + k) hl(dc, r, &th, 0); int s = (r.right - r.left < r.bottom - r.top ? r.right - r.left : r.bottom - r.top) * 62 / 100;
+        el_draw(dc, E_BTN1 + k, R((r.left + r.right) / 2 - s / 2, (r.top + r.bottom) / 2 - s / 2, (r.left + r.right) / 2 + s / 2, (r.top + r.bottom) / 2 + s / 2), ia(&th, th.text), G_PLUS); }
+    for (int k = 0; k < 3; k++) { RECT r = L.r[E_TX1 + k]; if (r.right <= r.left) continue; const char *id = k == 0 ? "tx1" : k == 1 ? "tx2" : "tx3"; HGDIOBJ of2 = SelectObject(dc, g_text_font(id));
+        g_text(dc, g_text_str(id), r, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX, ta(&th, g_text_color(id, th.text))); SelectObject(dc, of2); }
     if (L.r[E_TRAY].right > L.r[E_TRAY].left) tray_draw(dc, L.r[E_TRAY], vert);
     if (L.r[E_DESK].right > L.r[E_DESK].left) { RECT r = L.r[E_DESK]; if (g_hover == H_DESK) hl(dc, r, &th, 0);
         if (vert) g_fill(dc, R(4, r.top, W - 4, r.top + 1), th.active); else g_fill(dc, R(r.left, 4, r.left + 1, H - 4), th.active); }
     if (g_edit_layout == 1) {
-        for (int e = E_START; e <= E_MODE; e++) if (L.r[e].right > L.r[e].left) { g_alpha(dc, L.r[e], th.accent, 40); g_frame(dc, L.r[e], th.accent, 1); }
+        for (int e = E_START; e <= E_BAR_LAST; e++) if (L.r[e].right > L.r[e].left) { g_alpha(dc, L.r[e], th.accent, 40); g_frame(dc, L.r[e], th.accent, 1); }
         if (n) { RECT u = L.ent[0]; for (int i = 1; i < n; i++) { if (L.ent[i].left < u.left) u.left = L.ent[i].left; if (L.ent[i].top < u.top) u.top = L.ent[i].top; if (L.ent[i].right > u.right) u.right = L.ent[i].right; if (L.ent[i].bottom > u.bottom) u.bottom = L.ent[i].bottom; }
             g_alpha(dc, u, th.accent, 25); g_frame(dc, u, th.accent, 1); }
-        for (int e = E_START; e <= E_MODE; e++) if (L.r[e].right > L.r[e].left) g_fill(dc, R(L.r[e].right - px(8), L.r[e].bottom - px(8), L.r[e].right, L.r[e].bottom), th.accent);
+        for (int e = E_START; e <= E_BAR_LAST; e++) if (L.r[e].right > L.r[e].left) g_fill(dc, R(L.r[e].right - px(8), L.r[e].bottom - px(8), L.r[e].right, L.r[e].bottom), th.accent);
     }
     SelectObject(dc, old_font);
 }
 
 static void paint(void) {
-    PAINTSTRUCT ps; HDC hdc = BeginPaint(g_bar_hwnd, &ps); int W, H; client(&W, &H);
+    PAINTSTRUCT ps; HDC hdc = BeginPaint(g_bar_hwnd, &ps); int W, H; client(&W, &H); ui_target("taskbar");
     if (W > 0 && H > 0) { HDC mem = CreateCompatibleDC(hdc); HBITMAP bmp = CreateCompatibleBitmap(hdc, W, H); HGDIOBJ old = SelectObject(mem, bmp);
         draw(mem, W, H); BitBlt(hdc, 0, 0, W, H, mem, 0, 0, SRCCOPY); SelectObject(mem, old); DeleteObject(bmp); DeleteDC(mem); }
     EndPaint(g_bar_hwnd, &ps);
@@ -446,8 +476,8 @@ static int popup(const wchar_t **lab, const int *id, const int *fl, int n) {
 }
 
 static void toggle_window(HWND h) {
-    if (IsIconic(h)) { ShowWindow(h, SW_RESTORE); SetForegroundWindow(h); }
-    else if (is_active_hwnd(h)) ShowWindow(h, SW_MINIMIZE);
+    if (IsIconic(h)) { anim_restore(h); SetForegroundWindow(h); }
+    else if (is_active_hwnd(h)) anim_minimize(h);
     else SetForegroundWindow(h);
     flash_del(h); bar_invalidate();
 }
@@ -477,14 +507,14 @@ static void click_entry(Entry *e) {
 
 static void entry_menu(Entry *e) {
     HWND h = primary(e); int topmost = h && (GetWindowLongPtrW(h, GWL_EXSTYLE) & WS_EX_TOPMOST);
-    const wchar_t *lab[16]; int id[16], fl[16], n = 0;
+    const wchar_t *lab[24]; int id[24], fl[24], n = 0;
     #define ADD(i, t, f) do { lab[n] = (t); id[n] = (i); fl[n] = (f); n++; } while (0)
     wchar_t head[48]; lstrcpynW(head, e->title[0] ? e->title : e->key, 40);
     ADD(0, head, MF_GRAYED); ADD(-1, NULL, 0); ADD(1, L"Open new window", 0);
     if (h) { ADD(2, L"Restore", 0); ADD(3, L"Minimize", 0); ADD(4, L"Maximize", 0); ADD(5, L"Close window", 0); }
     if (e->ntasks > 1) ADD(6, L"Close all windows", 0);
     if (h) { ADD(-1, NULL, 0); ADD(7, L"Always on top", topmost ? MF_CHECKED : 0); }
-    ADD(-1, NULL, 0); ADD(8, e->pinned ? L"Unpin from taskbar" : L"Pin to taskbar", 0); ADD(11, L"Add to tray", 0); ADD(9, L"Open file location", 0);
+    ADD(-1, NULL, 0); ADD(8, e->pinned ? L"Unpin from taskbar" : L"Pin to taskbar", 0); ADD(11, L"Add to tray", 0); ADD(12, L"Change icon (image)...", 0); ADD(13, L"Reset icon", 0); ADD(9, L"Open file location", 0);
     if (h) ADD(10, L"End task (force quit)", 0);
     wchar_t key[MAX_PATH], path[MAX_PATH]; lstrcpyW(key, e->key); lstrcpyW(path, e->path);
     int pinned = e->pinned; HWND tasks[MAX_TASKS]; int nt = e->ntasks; memcpy(tasks, e->tasks, sizeof(HWND) * (size_t)nt);
@@ -492,14 +522,16 @@ static void entry_menu(Entry *e) {
     #undef ADD
     switch (cmd) {
     case 1: app_run(path, NULL, SW_SHOWNORMAL); break;
-    case 2: if (h) { ShowWindow(h, SW_RESTORE); SetForegroundWindow(h); } break;
-    case 3: if (h) ShowWindow(h, SW_MINIMIZE); break;
-    case 4: if (h) { ShowWindow(h, SW_MAXIMIZE); SetForegroundWindow(h); } break;
+    case 2: if (h) { anim_restore(h); SetForegroundWindow(h); } break;
+    case 3: if (h) anim_minimize(h); break;
+    case 4: if (h) { anim_maximize(h); SetForegroundWindow(h); } break;
     case 5: if (h) anim_window(h, 1); break;
     case 6: for (int i = 0; i < nt; i++) anim_window(tasks[i], 1); break;
     case 7: if (h) SetWindowPos(h, topmost ? HWND_NOTOPMOST : HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); break;
     case 8: if (pinned) bar_unpin(key); else bar_pin(path); break;
     case 11: tray_add_app(path); break;
+    case 12: { char img[320]; if (pick_image_file(g_bar_hwnd, img, 320)) { icon_override_set(path, img); bar_refresh(1); } break; }
+    case 13: icon_override_set(path, ""); bar_refresh(1); break;
     case 9: { wchar_t ex[MAX_PATH], prm[MAX_PATH + 16]; exe_for(path, ex, MAX_PATH); _snwprintf(prm, MAX_PATH + 16, L"/select,\"%ls\"", ex); app_run(L"explorer.exe", prm, SW_SHOWNORMAL); break; }
     case 10: if (h) { DWORD pid = 0; wchar_t prm[64]; GetWindowThreadProcessId(h, &pid); _snwprintf(prm, 64, L"/F /PID %lu", (unsigned long)pid); app_run(L"taskkill.exe", prm, SW_HIDE); } break;
     }
@@ -607,10 +639,6 @@ static int cursor_in_bar(int grow) {
     POINT pt; GetCursorPos(&pt); RECT b = bar_rect();
     return pt.x >= b.left - grow && pt.x <= b.right + grow && pt.y >= b.top - grow && pt.y <= b.bottom + grow;
 }
-static int edge_touch(void) {
-    POINT pt; GetCursorPos(&pt); int sw, sh; screen_size(&sw, &sh); const char *p = cfg_str("position");
-    if (!strcmp(p, "left")) return pt.x <= 0; if (!strcmp(p, "right")) return pt.x >= sw - 1; if (!strcmp(p, "top")) return pt.y <= 0; return pt.y >= sh - 1;
-}
 static int fg_info(HWND *out) {                      /* 1 when a normal program window is maximised */
     HWND fg = GetForegroundWindow(); *out = fg;
     if (!fg || fg == g_bar_hwnd || !IsWindowVisible(fg) || IsIconic(fg)) return 0;
@@ -643,7 +671,7 @@ static BOOL CALLBACK scan_cb(HWND h, LPARAM lp) {
     (void)lp; if (!IsWindowVisible(h) || !is_task_window(h)) return TRUE; wchar_t cls[64]; GetClassNameW(h, cls, 64); if (!wcsncmp(cls, L"WinShell", 8)) return TRUE;
     int i; for (i = 0; i < g_nseen; i++) if (g_seen[i] == h) break;
     RECT r; GetWindowRect(h, &r); DWORD now = GetTickCount();
-    if (i < g_nseen) { if (g_seen_t[i] && now - g_seen_t[i] >= 120 && EqualRect(&r, &g_seen_r[i])) { g_seen_t[i] = 0; anim_window(h, 0); } else if (g_seen_t[i]) g_seen_r[i] = r; return TRUE; }
+    if (i < g_nseen) { if (g_seen_t[i] && now - g_seen_t[i] >= 80 && EqualRect(&r, &g_seen_r[i])) { g_seen_t[i] = 0; anim_window(h, 0); } else if (g_seen_t[i]) g_seen_r[i] = r; return TRUE; }
     if (g_nseen < 256) { g_seen[g_nseen] = h; g_seen_r[g_nseen] = r; g_seen_t[g_nseen++] = g_seen_init ? now : 0; }          /* windows that existed before start-up are not animated */
     return TRUE;
 }
@@ -667,8 +695,8 @@ static void fast_tick(void) {
         int hard = g_need_hard; g_need_hard = 0;
         if (!hard) { if ((GetAsyncKeyState(VK_LBUTTON) & 0x8000) && g_fast % 3 == 0 && cursor_in_bar(60)) hard = 1; }
         force_front(hard);
-    } else if (g_bar_hidden && g_fast % 4 == 0 && edge_touch()) bar_reveal(0);
-    skin_tick(); desktop_tick();
+    }
+    skin_tick(); desktop_tick(); start_poll_outside();
 }
 
 static void on_timer(void) {
@@ -696,7 +724,7 @@ static void on_move(int x, int y, int kind, int idx) {
         if (i >= 0) { g_drag_dx = along - (vert ? L.ent[i].top : L.ent[i].left); g_drag = 1; lstrcpyW(g_drag_key, g_press_key); }
     }
     if (g_drag) { g_drag_x = along; reorder_drag(along); bar_invalidate(); return; }
-    int nk = (kind == H_ENTRY || kind == H_START || kind == H_SEARCH || kind == H_DESK || kind == H_CLOSEALL || kind == H_MODE) ? kind : H_NONE;
+    int nk = (kind == H_ENTRY || kind == H_START || kind == H_SEARCH || kind == H_DESK || kind == H_CLOSEALL || kind == H_MODE || kind == H_NOTIF || (kind >= H_BTN1 && kind <= H_BTN4)) ? kind : H_NONE;
     wchar_t nkey[MAX_PATH]; nkey[0] = 0; if (nk == H_ENTRY && idx >= 0) lstrcpyW(nkey, g_entries[idx].key);
     if (!g_tracking) { TRACKMOUSEEVENT t = { sizeof t, TME_LEAVE, g_bar_hwnd, 0 }; TrackMouseEvent(&t); g_tracking = 1; }
     if (nk != g_hover || wcscmp(nkey, g_hover_key)) { g_hover = nk; lstrcpyW(g_hover_key, nkey); bar_invalidate(); }
@@ -712,6 +740,9 @@ static void on_left_up(int kind, int idx) {
     }
     if (kind == H_CLOCK) { settings_open_page("Clock and buttons"); return; }
     if (kind == H_MODE) { app_toggle_desktop(); return; }
+    if (kind == H_NOTIF) { quick_toggle(); return; }
+    if (kind >= H_BTN1 && kind <= H_BTN4) { JNode *bb = cfg_node("bar_buttons"), *bn = bb ? json_get(bb, kind == H_BTN1 ? "btn1" : kind == H_BTN2 ? "btn2" : kind == H_BTN3 ? "btn3" : "btn4") : NULL, *ac = bn ? json_get(bn, "action") : NULL;
+        if (ac && ac->s && ac->s[0]) { wchar_t w[MAX_PATH]; w_from_utf8_buf(ac->s, w, MAX_PATH); app_run(w, NULL, SW_SHOWNORMAL); } return; }
     if (kind == H_START) start_toggle(); else if (kind == H_SEARCH) start_open_search();
     else if (kind == H_DESK) bar_show_desktop(); else if (kind == H_CLOSEALL) preview_toggle();
 }
@@ -721,7 +752,7 @@ static LRESULT CALLBACK bar_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         UINT event = (UINT)(wp & 0x7FFF);
         if (wp == 0x8006) flash_add((HWND)lp); else if (event == 4) flash_del((HWND)lp);
         else if (event == 1 && g_npending < 16) { g_pending[g_npending] = (HWND)lp; g_pending_t[g_npending++] = GetTickCount(); }
-        g_need_hard = 1; bar_refresh(event == 6); bar_invalidate(); return 0;
+        g_need_hard = 1; skin_sync_all(); bar_refresh(event == 6); bar_invalidate(); return 0;
     }
     int hd; LRESULT mr;
     switch (msg) {
@@ -737,7 +768,7 @@ static LRESULT CALLBACK bar_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         else if (g_edit_layout == 1 && (msg == WM_LBUTTONDOWN || msg == WM_RBUTTONUP)) {
             int e = kind_element(kind);
             int W, H; client(&W, &H); Layout L; do_layout(W, H, &L); int grip = -1;
-            if (msg == WM_LBUTTONDOWN) for (int k = E_START; k <= E_MODE; k++) if (L.r[k].right > L.r[k].left && x >= L.r[k].right - px(12) && y >= L.r[k].bottom - px(12) && x <= L.r[k].right && y <= L.r[k].bottom) grip = k;
+            if (msg == WM_LBUTTONDOWN) for (int k = E_START; k <= E_BAR_LAST; k++) if (L.r[k].right > L.r[k].left && x >= L.r[k].right - px(12) && y >= L.r[k].bottom - px(12) && x <= L.r[k].right && y <= L.r[k].bottom) grip = k;
             if (msg == WM_LBUTTONDOWN && grip >= 0) { g_ed_el = grip; g_ed_mode = 2; g_ed_sx = x; g_ed_sy = y; el_get_place(grip, &g_ed_p); g_ed_r = L.r[grip]; SetCapture(hwnd); }
             else if (msg == WM_LBUTTONDOWN && e >= 0) { g_ed_el = e; g_ed_mode = 1; g_ed_sx = x; g_ed_sy = y; el_get_place(e, &g_ed_p); g_ed_r = e == E_APPS && g_nent ? L.ent[0] : L.r[e]; SetCapture(hwnd); }
             else if (msg == WM_RBUTTONUP) { if (e >= 0) edit_menu(e); else bar_menu(); }
@@ -763,9 +794,9 @@ void bar_apply(void) {
     if (!g_bar_hwnd) return;
     RECT b = bar_rect(); g_final = b; int w = rw(&b), h = b.bottom - b.top;
     if (!g_bar_hidden && !anim_busy(g_bar_hwnd)) SetWindowPos(g_bar_hwnd, HWND_TOPMOST, b.left, b.top, w, h, SWP_NOACTIVATE);
-    if (cfg_bool("round_corners") && cfg_int("corner_radius") > 0 && strcmp(cfg_str("bar_style"), "raised")) { int r = px(cfg_int("corner_radius")) * 2; SetWindowRgn(g_bar_hwnd, CreateRoundRectRgn(0, 0, w + 1, h + 1, r, r), TRUE); }
+    if (corner_on("taskbar") && cfg_int("corner_radius") > 0 && strcmp(cfg_str("bar_style"), "raised")) { int r = px(cfg_int("corner_radius")) * 2; SetWindowRgn(g_bar_hwnd, CreateRoundRectRgn(0, 0, w + 1, h + 1, r, r), TRUE); }
     else SetWindowRgn(g_bar_hwnd, NULL, TRUE);
-    apply_work_area(); apply_glass(g_bar_hwnd, cfg_bool("glass"), cfg_int("glass_opacity"));
+    apply_work_area(); apply_glass(g_bar_hwnd, glass_on("taskbar"), cfg_int("glass_opacity"));
     HWND wine = FindWindowW(L"Shell_TrayWnd", NULL);
     if (wine) {
         if (cfg_bool("hide_wine_taskbar") && cfg_bool("tray_icons")) { SetWindowPos(wine, NULL, -32000, -32000, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE); ShowWindow(wine, SW_SHOWNOACTIVATE); }
@@ -797,8 +828,14 @@ RECT bar_start_screen_rect(void) {
 void bar_render(HDC dc, int W, int H) { draw(dc, W, H); }
 int bar_element_rects(int *ids, RECT *rc, int max, int *W, int *H) {
     RECT b = bar_rect(); *W = b.right - b.left; *H = b.bottom - b.top; Layout L; do_layout(*W, *H, &L); int n = 0;
-    for (int e = E_START; e <= E_MODE && n < max; e++) if (L.r[e].right > L.r[e].left) { ids[n] = e; rc[n++] = L.r[e]; }
+    for (int e = E_START; e <= E_BAR_LAST && n < max; e++) if (L.r[e].right > L.r[e].left) { ids[n] = e; rc[n++] = L.r[e]; }
     int na = el_show(E_APPS) ? g_nent : 0;
     if (na && n < max) { RECT u = L.ent[0]; for (int i = 1; i < na; i++) { if (L.ent[i].left < u.left) u.left = L.ent[i].left; if (L.ent[i].top < u.top) u.top = L.ent[i].top; if (L.ent[i].right > u.right) u.right = L.ent[i].right; if (L.ent[i].bottom > u.bottom) u.bottom = L.ent[i].bottom; } ids[n] = E_APPS; rc[n++] = u; }
     return n;
+}
+
+int bar_entry_rect(HWND h, RECT *out) {
+    int W, H; client(&W, &H); Layout L; do_layout(W, H, &L); RECT b = bar_rect();
+    for (int i = 0; i < g_nent && el_show(E_APPS); i++) for (int j = 0; j < g_entries[i].ntasks; j++) if (g_entries[i].tasks[j] == h) { *out = L.ent[i]; OffsetRect(out, b.left, b.top); return 1; }
+    return 0;
 }

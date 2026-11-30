@@ -108,11 +108,11 @@ RECT bar_rect(void) {
     int t = px(cfg_int("height")); const char *pos = cfg_str("position"); RECT r;
     if (bar_vertical()) {
         int len = sh - 2 * mar; if (len < px(200)) len = px(200);
-        r.top = mar; r.bottom = mar + len;
+        { int pct = cfg_int("bar_length"); if (pct < 20) pct = 20; if (pct > 100) pct = 100; len = len * pct / 100; const char *al = cfg_str("alignment"); int y0 = !strcmp(al, "center") ? (sh - len) / 2 : (!strcmp(al, "right") ? sh - mar - len : mar); r.top = y0; r.bottom = y0 + len; }
         if (!strcmp(pos, "left")) { r.left = gap; r.right = gap + t; } else { r.right = sw - gap; r.left = sw - gap - t; }
     } else {
         int len = sw - 2 * mar; if (len < px(200)) len = px(200);
-        r.left = mar; r.right = mar + len;
+        { int pct = cfg_int("bar_length"); if (pct < 20) pct = 20; if (pct > 100) pct = 100; len = len * pct / 100; const char *al = cfg_str("alignment"); int x0 = !strcmp(al, "center") ? (sw - len) / 2 : (!strcmp(al, "right") ? sw - mar - len : mar); r.left = x0; r.right = x0 + len; }
         if (!strcmp(pos, "top")) { r.top = gap; r.bottom = gap + t; } else { r.bottom = sh - gap; r.top = sh - gap - t; }
     }
     return r;

@@ -62,6 +62,7 @@ static int ta_count(void) { JNode *a = cfg_node("tray_apps"); int n = a ? json_c
 int tray_width(void) { return (g_n + ta_count()) * px(cfg_int("tray_cell")); }
 
 void tray_draw(HDC dc, RECT area, int vertical) {
+    const char *prev_t = ui_target("tray");
     int cell = px(cfg_int("tray_cell")), sz = cell * 2 / 3, pos = vertical ? area.top : area.left;
     for (int i = 0; i < g_n; i++) {
         TrayIcon *t = &g_icons[i];
@@ -82,6 +83,7 @@ void tray_draw(HDC dc, RECT area, int vertical) {
         int cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2; g_icon_a(dc, icon_for_file(g_ta_path[g_nta]), cx - sz / 2, cy - sz / 2, sz, cfg_int("bar_icon_alpha"));
         pos += cell; g_nta++;
     }
+    ui_target(prev_t);
 }
 
 static void ta_remove(int idx) {

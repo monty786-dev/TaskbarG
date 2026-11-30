@@ -3,6 +3,7 @@
 #include "app.h"
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 
 typedef struct { const char *key, *label, *reg; int id; const char *group; } Slot;
 static const Slot SLOTS[] = {
@@ -138,6 +139,9 @@ static void write_registry(int n, const int *ids, const COLORREF *vals) {
 }
 
 void sys_apply(void) {
+    static unsigned last; unsigned h = 17; { char *j = json_dump(cfg_node("ctrl_colors")); for (char *p = j; p && *p; p++) h = h * 31 + (unsigned char)*p; free(j); }
+    const char *pn = cfg_str("ctrl_preset"); for (; *pn; pn++) h = h * 31 + (unsigned char)*pn; h = h * 2 + (cfg_bool("ctrl_enabled") ? 1 : 0);
+    if (h == last) return; last = h;                 /* SetSysColors broadcasts to every window: only when something changed */
     if (!cfg_bool("ctrl_enabled")) { sys_restore(); return; }
     int ids[32], n = 0; COLORREF vals[32];
     for (int i = 0; i < NSLOT; i++) {
@@ -146,4 +150,14 @@ void sys_apply(void) {
         ids[n] = id; vals[n++] = sys_slot_color(i);
     }
     SetSysColors(n, ids, vals); write_registry(n, ids, vals);
+}
+
+void sys_shuffle(void) {
+    srand(GetTickCount()); sys_preset_apply(rand() % sys_preset_count()); int dark = rand() % 2; double hue = rand() % 360, sat = 0.2 + (rand() % 40) / 100.0;
+    COLORREF face = dark ? c_hsv(hue, sat * 0.5, 0.2) : c_hsv(hue, sat * 0.1, 0.92), win = dark ? c_hsv(hue, sat * 0.5, 0.13) : c_hsv(hue, sat * 0.05, 1.0), txt = dark ? RGB(240, 240, 240) : RGB(20, 20, 20), acc = c_hsv(hue + 20 + rand() % 160, 0.75, 0.85);
+    struct { const char *k; COLORREF c; } set[] = { { "btnface", face }, { "menu", face }, { "menubar", face }, { "window", win }, { "windowtext", txt }, { "btntext", txt }, { "menutext", txt },
+        { "highlight", acc }, { "menuhilight", acc }, { "activecaption", acc }, { "highlighttext", c_luminance(acc) > 150 ? RGB(0, 0, 0) : RGB(255, 255, 255) }, { "captiontext", c_luminance(acc) > 150 ? RGB(0, 0, 0) : RGB(255, 255, 255) },
+        { "infobk", dark ? c_mix(face, RGB(255, 255, 255), 0.12) : RGB(255, 255, 225) }, { "infotext", dark ? txt : RGB(0, 0, 0) } };
+    for (size_t k = 0; k < sizeof set / sizeof set[0]; k++) for (int i = 0; i < sys_slot_count(); i++) if (!strcmp(sys_slot_key(i), set[k].k)) { char hx[8]; snprintf(hx, 8, "#%02X%02X%02X", GetRValue(set[k].c), GetGValue(set[k].c), GetBValue(set[k].c)); sys_slot_set(i, hx); }
+    cfg_set_bool("ctrl_enabled", 1);
 }

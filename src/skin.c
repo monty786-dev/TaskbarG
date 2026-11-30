@@ -50,10 +50,11 @@ static const SkinTh *cur_theme(void) {
 
 typedef struct {
     HWND target, ov; DWORD orig_style; int style_changed; int hover, down; DWORD click_t; int click_btn;
-    HICON ic; wchar_t exe[MAX_PATH]; DWORD ic_t;
+    HICON ic; wchar_t exe[MAX_PATH]; DWORD ic_t; int was_iconic;
     RECT last; wchar_t title[128]; int active, was_zoomed, shaded, drag; POINT drag_start; RECT drag_rect; RECT saved; int snap;
 } Skin;
-static Skin g_sk[MAX_SK]; static int g_nsk; static int g_tick, g_settle; static HANDLE g_hook1, g_hook2; static int g_inited;
+void winalpha_tick(void); void winalpha_restore(void); void dwm_tick(void);
+static Skin g_sk[MAX_SK]; static int g_nsk; static int g_tick, g_settle; static HWINEVENTHOOK g_hook1, g_hook2, g_hook3; static int g_inited;
 
 static int hide_native(void) { return cfg_bool("skin_hide_native"); }
 static int cap_h_custom(void) { return px(cfg_int("skin_height")); }
@@ -92,19 +93,27 @@ static int bar_rect_for(Skin *s, RECT *out) {
     *out = (RECT){ wr.left + fx, wr.top + fy, wr.right - fx, wr.top + fy + ch }; return 1;
 }
 
+static int is_top(HWND h) { return (GetWindowLongPtrW(h, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0; }
+/* Keep the bar directly above its window and below everything that is above the window.
+ * Inserting after a topmost window would make the bar topmost, so that case uses the top of its own band. */
 static void place_above(Skin *s) {
-    if (!s->ov) return; LONG_PTR ex = GetWindowLongPtrW(s->target, GWL_EXSTYLE); UINT f = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
-    int top = (ex & WS_EX_TOPMOST) != 0, ovtop = (GetWindowLongPtrW(s->ov, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
-    if (top != ovtop) SetWindowPos(s->ov, top ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, f);
+    if (!s->ov || !IsWindow(s->target)) return; UINT f = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+    int ttop = is_top(s->target); HWND band = ttop ? HWND_TOPMOST : HWND_NOTOPMOST;
+    if (is_top(s->ov) != ttop) SetWindowPos(s->ov, band, 0, 0, 0, 0, f);
     HWND prev = GetWindow(s->target, GW_HWNDPREV);
-    if (prev == s->ov) return;
-    if (!prev) { if (top) SetWindowPos(s->ov, HWND_TOPMOST, 0, 0, 0, 0, f); else SetWindowPos(s->ov, HWND_TOP, 0, 0, 0, 0, f); }
-    else SetWindowPos(s->ov, prev, 0, 0, 0, 0, f);
+    if (prev == s->ov) return;                                   /* already right above the window */
+    if (!prev || (!ttop && is_top(prev))) { SetWindowPos(s->ov, band, 0, 0, 0, 0, f); return; }
+    SetWindowPos(s->ov, prev, 0, 0, 0, 0, f);
+}
+static void set_ov_alpha(Skin *s) {
+    int a = cfg_int("skin_alpha"); LONG_PTR ex = GetWindowLongPtrW(s->ov, GWL_EXSTYLE);
+    if (a >= 100) { if (ex & WS_EX_LAYERED) SetWindowLongPtrW(s->ov, GWL_EXSTYLE, ex & ~(LONG_PTR)WS_EX_LAYERED); return; }
+    apply_alpha(s->ov, 255 * (a < 5 ? 5 : a) / 100);
 }
 
 static void shape_region(Skin *s, int w, int h) {
     const SkinTh *t = cur_theme();
-    if (t->shape && !(!hide_native() && !s->style_changed && 0) && cfg_bool("round_corners") && hide_native() && !IsZoomed(s->target)) { int r = px(10) * 2; SetWindowRgn(s->ov, CreateRoundRectRgn(0, 0, w + 1, h + r, r, r), TRUE); }
+    if (t->shape && !(!hide_native() && !s->style_changed && 0) && corner_on("titlebar") && hide_native() && !IsZoomed(s->target)) { int r = px(10) * 2; SetWindowRgn(s->ov, CreateRoundRectRgn(0, 0, w + 1, h + r, r, r), TRUE); }
     else SetWindowRgn(s->ov, NULL, TRUE);
 }
 
@@ -140,7 +149,7 @@ static void add_skin(HWND t) {
     apply_native(s); RECT b; if (!bar_rect_for(s, &b)) return;
     s->ov = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, CLASS_NAME, L"", WS_POPUP, b.left, b.top, b.right - b.left, b.bottom - b.top, NULL, NULL, GetModuleHandleW(NULL), NULL);
     if (!s->ov) { restore_native(s); return; }
-    g_nsk++; sync_pos(s, 1); place_above(s); ShowWindow(s->ov, SW_SHOWNA); keep_inside(s);
+    g_nsk++; set_ov_alpha(s); sync_pos(s, 1); place_above(s); ShowWindow(s->ov, SW_SHOWNA); keep_inside(s);
 }
 static void remove_skin(int i) {
     Skin *s = &g_sk[i]; if (s->ov) DestroyWindow(s->ov); restore_native(s); g_sk[i] = g_sk[--g_nsk];
@@ -174,6 +183,7 @@ static const char *custom_icon(int b, int zoomed) {
     JNode *v = o ? json_get(o, key) : NULL; return v && v->t == J_STR && v->s ? v->s : "";
 }
 static void paint(Skin *s, HDC dc, int W, int H) {
+    ui_target("titlebar");
     const SkinTh *t = cur_theme(); int act = s->active; COLORREF cap = act ? C3(t->on) : C3(t->off), txt = act ? C3(t->ton) : C3(t->toff);
     if (cfg_str("skin_color")[0]) { cap = c_hex(cfg_str("skin_color"), cap); txt = c_luminance(cap) < 140 ? RGB(255, 255, 255) : RGB(0, 0, 0); }
     RECT all = { 0, 0, W, H }; if (t->grad) g_vgrad(dc, all, c_shade(cap, 1.18), c_shade(cap, 0.82), 1); else g_fill(dc, all, cap);
@@ -184,6 +194,7 @@ static void paint(Skin *s, HDC dc, int W, int H) {
     const char *ta = cfg_str("skin_title_align"), *ip = cfg_str("skin_icon_pos");
     int center = !strcmp(ta, "center") || (!strcmp(ta, "auto") && t->center), right = !strcmp(ta, "right");
     int show_icon = strcmp(ip, "off") != 0 && s->ic, icon_title = !strcmp(ip, "title") || (!strcmp(ip, "auto") && center), isz = H * 5 / 9; if (isz > px(20)) isz = px(20); if (isz < 12) isz = 12;
+    if (cfg_int("skin_icon_size") > 0) { isz = px(cfg_int("skin_icon_size")); if (isz > H - 2) isz = H - 2; if (isz < 8) isz = 8; }
     if (show_icon && !icon_title) { DrawIconEx(dc, lo, (H - isz) / 2, s->ic, isz, isz, 0, NULL, DI_NORMAL); lo += isz + px(8); }
     SIZE sz = { 0, 0 }; GetTextExtentPoint32W(dc, s->title, lstrlenW(s->title), &sz); int extra = (show_icon && icon_title) ? isz + px(6) : 0, avail = ro - lo, tw = sz.cx; if (tw + extra > avail) tw = avail - extra; if (tw < 0) tw = 0;
     int block = tw + extra, x0 = right ? ro - block : (center ? lo + (avail - block) / 2 : lo);
@@ -201,7 +212,7 @@ static void paint(Skin *s, HDC dc, int W, int H) {
             if (hot || down) { g_fill(dc, r, down ? c_shade(hc, 0.82) : hc); if (b == B_CLOSE || c_luminance(hc) < 120) gc = RGB(255, 255, 255); else gc = c_luminance(hc) > 170 ? RGB(20, 20, 20) : gc; }
             int g = b == B_MIN ? G_MIN : (b == B_MAX ? (IsZoomed(s->target) ? G_RESTORE : G_MAX) : (b == B_CLOSE ? G_CLOSE : (b == B_PIN ? G_PIN : (b == B_SNAP ? G_SNAP : G_SHADE))));
             if (b == B_PIN && (GetWindowLongPtrW(s->target, GWL_EXSTYLE) & WS_EX_TOPMOST)) gc = app_accent();
-            int sz2 = H * 4 / 10; RECT gr = { (r.left + r.right) / 2 - sz2 / 2, (r.top + r.bottom) / 2 - sz2 / 2, (r.left + r.right) / 2 + sz2 / 2, (r.top + r.bottom) / 2 + sz2 / 2 };
+            int pc = b == B_MIN ? cfg_int("skin_min_size") : (b == B_MAX ? cfg_int("skin_max_size") : (b == B_CLOSE ? cfg_int("skin_close_size") : cfg_int("skin_extra_size"))); if (pc < 15) pc = 15; int sz2 = H * pc / 100; RECT gr = { (r.left + r.right) / 2 - sz2 / 2, (r.top + r.bottom) / 2 - sz2 / 2, (r.left + r.right) / 2 + sz2 / 2, (r.top + r.bottom) / 2 + sz2 / 2 };
             if (!(ci[0] && img_draw(dc, cw, gr, gc, 0))) glyph_draw(g, dc, gr, gc);
         }
         if (cfg_bool("skin_click_anim") && s->click_btn == b) {
@@ -217,8 +228,8 @@ static int btn_at(Skin *s, int x, int y, int W, int H) { int ids[6]; RECT br[6];
 static void do_button(Skin *s, int b) {
     HWND t = s->target;
     switch (b) {
-    case B_MIN: PostMessageW(t, WM_SYSCOMMAND, SC_MINIMIZE, 0); break;
-    case B_MAX: PostMessageW(t, WM_SYSCOMMAND, IsZoomed(t) ? SC_RESTORE : SC_MAXIMIZE, 0); break;
+    case B_MIN: anim_minimize(t); break;
+    case B_MAX: if (IsZoomed(t)) anim_restore(t); else anim_maximize(t); break;
     case B_CLOSE: anim_window(t, 1); break;
     case B_PIN: SetWindowPos(t, (GetWindowLongPtrW(t, GWL_EXSTYLE) & WS_EX_TOPMOST) ? HWND_NOTOPMOST : HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); break;
     case B_SNAP: { RECT wk = work_rect(), r; GetWindowRect(t, &r); if (IsZoomed(t)) ShowWindow(t, SW_RESTORE);
@@ -281,25 +292,49 @@ static void sync_one(Skin *s) {
     if (!IsWindow(s->target)) return;
     sync_pos(s, 0); place_above(s);
 }
-static void CALLBACK ev_proc(HANDLE hook, DWORD ev, HWND h, LONG obj, LONG child, DWORD thr, DWORD time) {
+static void CALLBACK ev_proc(HWINEVENTHOOK hook, DWORD ev, HWND h, LONG obj, LONG child, DWORD thr, DWORD time) {
     (void)hook; (void)child; (void)thr; (void)time;
     if (obj != OBJID_WINDOW) return;
-    if (ev == EVENT_SYSTEM_FOREGROUND) { g_settle = 8; for (int i = 0; i < g_nsk; i++) sync_one(&g_sk[i]); return; }          /* raise the active window's bar with it */
+    if (ev == EVENT_SYSTEM_FOREGROUND || ev == EVENT_SYSTEM_MINIMIZESTART || ev == EVENT_SYSTEM_MINIMIZEEND) { g_settle = 10; for (int i = 0; i < g_nsk; i++) sync_one(&g_sk[i]); return; }          /* raise the active window's bar with it */
     Skin *s = find_skin(h); if (s) sync_one(s);
 }
 
+void skin_sync_all(void) { g_settle = 10; for (int i = 0; i < g_nsk; i++) if (IsWindow(g_sk[i].target)) sync_one(&g_sk[i]); }
+
+/* ---- transparency of running programs' windows ---- */
+#define MAX_WA 96
+static struct { HWND h; int added; } g_wa[MAX_WA]; static int g_nwa;
+static BOOL CALLBACK wa_cb(HWND h, LPARAM lp) {
+    int a = (int)lp; if (!IsWindowVisible(h) || IsIconic(h)) return TRUE; LONG_PTR ex = GetWindowLongPtrW(h, GWL_EXSTYLE), st = GetWindowLongPtrW(h, GWL_STYLE);
+    if ((ex & WS_EX_TOOLWINDOW) || GetWindow(h, GW_OWNER) || !((st & WS_CAPTION) == WS_CAPTION || (st & WS_THICKFRAME))) return TRUE;
+    wchar_t cls[64]; GetClassNameW(h, cls, 64); if (!wcsncmp(cls, L"WinShell", 8) || !wcscmp(cls, L"Progman") || !wcscmp(cls, L"Shell_TrayWnd")) return TRUE;
+    DWORD pid = 0; GetWindowThreadProcessId(h, &pid); if (pid == GetCurrentProcessId()) return TRUE;
+    int i; for (i = 0; i < g_nwa; i++) if (g_wa[i].h == h) break;
+    if (i == g_nwa) { if (ex & WS_EX_LAYERED) return TRUE; if (g_nwa >= MAX_WA) return TRUE; g_wa[g_nwa].h = h; g_wa[g_nwa++].added = 1; SetWindowLongPtrW(h, GWL_EXSTYLE, ex | WS_EX_LAYERED); }
+    SetLayeredWindowAttributes(h, 0, (BYTE)(255 * a / 100), LWA_ALPHA); return TRUE;
+}
+void winalpha_restore(void) {
+    for (int i = 0; i < g_nwa; i++) if (IsWindow(g_wa[i].h)) { LONG_PTR ex = GetWindowLongPtrW(g_wa[i].h, GWL_EXSTYLE); if (g_wa[i].added) SetWindowLongPtrW(g_wa[i].h, GWL_EXSTYLE, ex & ~(LONG_PTR)WS_EX_LAYERED); InvalidateRect(g_wa[i].h, NULL, TRUE); }
+    g_nwa = 0;
+}
+void winalpha_tick(void) {
+    static int was; int a = cfg_int("window_alpha"); if (a < 15) a = 15;
+    if (cfg_int("window_alpha") >= 100) { if (was) { winalpha_restore(); was = 0; } return; }
+    if (g_tick % 8 == 0) { was = 1; EnumWindows(wa_cb, (LPARAM)a); }
+}
+
 void skin_tick(void) {
+    g_tick++; winalpha_tick(); dwm_tick();
     if (!g_inited || !cfg_bool("skin_enabled")) return;
-    g_tick++;
     if (g_tick % 6 == 0) EnumWindows(enum_cb, 0);
     HWND fg = GetForegroundWindow(); int settle = g_settle > 0; if (settle) g_settle--;
     for (int i = 0; i < g_nsk; ) {
         Skin *s = &g_sk[i];
         if (!IsWindow(s->target) || !IsWindowVisible(s->target) || IsIconic(s->target) || (!s->style_changed && (GetWindowLongPtrW(s->target, GWL_STYLE) & WS_CAPTION) != WS_CAPTION) || excluded(s->target)) {
             if (IsWindow(s->target) && IsWindowVisible(s->target) && !IsIconic(s->target) && s->style_changed) { /* keep */ }
-            else { if (!IsWindow(s->target) || IsIconic(s->target) || !IsWindowVisible(s->target)) { ShowWindow(s->ov, SW_HIDE); if (!IsWindow(s->target)) { remove_skin(i); continue; } i++; continue; } remove_skin(i); continue; }
+            else { if (!IsWindow(s->target) || IsIconic(s->target) || !IsWindowVisible(s->target)) { ShowWindow(s->ov, SW_HIDE); s->was_iconic = 1; if (!IsWindow(s->target)) { remove_skin(i); continue; } i++; continue; } remove_skin(i); continue; }
         }
-        if (!IsWindowVisible(s->ov)) ShowWindow(s->ov, SW_SHOWNA);
+        if (s->was_iconic || !IsWindowVisible(s->ov)) { s->was_iconic = 0; s->last = (RECT){ 0, 0, 0, 0 }; ShowWindow(s->ov, SW_SHOWNA); sync_pos(s, 1); place_above(s); g_settle = 10; InvalidateRect(s->ov, NULL, FALSE); }   /* window came back from minimised */
         int act = fg == s->target || (fg && GetAncestor(fg, GA_ROOTOWNER) == s->target);
         wchar_t tt[128]; GetWindowTextW(s->target, tt, 128);
         if (!s->ic || GetTickCount() - s->ic_t > 3000) { if (!s->exe[0]) window_process_path(s->target, s->exe, MAX_PATH); HICON ni = icon_for_window(s->target, s->exe); if (ni != s->ic) { s->ic = ni; InvalidateRect(s->ov, NULL, FALSE); } s->ic_t = GetTickCount(); }
@@ -316,13 +351,14 @@ void skin_apply(void) {
         WNDCLASSW wc; memset(&wc, 0, sizeof wc); wc.style = CS_DBLCLKS; wc.lpfnWndProc = skin_proc; wc.hInstance = GetModuleHandleW(NULL); wc.hCursor = LoadCursorW(NULL, IDC_ARROW); wc.lpszClassName = CLASS_NAME; RegisterClassW(&wc);
         g_hook1 = SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, NULL, ev_proc, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
         g_hook2 = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, NULL, ev_proc, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+        g_hook3 = SetWinEventHook(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND, NULL, ev_proc, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
         g_inited = 1;
     }
     if (!cfg_bool("skin_enabled")) { while (g_nsk) remove_skin(g_nsk - 1); return; }
-    for (int i = 0; i < g_nsk; i++) { if (hide_native()) apply_native(&g_sk[i]); else restore_native(&g_sk[i]); sync_pos(&g_sk[i], 1); InvalidateRect(g_sk[i].ov, NULL, FALSE); }
+    for (int i = 0; i < g_nsk; i++) { set_ov_alpha(&g_sk[i]); if (hide_native()) apply_native(&g_sk[i]); else restore_native(&g_sk[i]); sync_pos(&g_sk[i], 1); InvalidateRect(g_sk[i].ov, NULL, FALSE); }
     EnumWindows(enum_cb, 0);
 }
 void skin_shutdown(void) {
     while (g_nsk) remove_skin(g_nsk - 1);
-    if (g_hook1) UnhookWinEvent(g_hook1); if (g_hook2) UnhookWinEvent(g_hook2); g_hook1 = g_hook2 = NULL; g_inited = 0;
+    if (g_hook1) UnhookWinEvent(g_hook1); if (g_hook2) UnhookWinEvent(g_hook2); if (g_hook3) UnhookWinEvent(g_hook3); g_hook1 = g_hook2 = g_hook3 = NULL; winalpha_restore(); g_inited = 0;
 }

@@ -8,11 +8,11 @@
 #include <string.h>
 
 #define CLASS_NAME L"WinShellEditor"
-enum { C_NONE, C_TAB, C_CHIP, C_VIS, C_AUTOPOS, C_AUTOSIZE, C_SLX, C_SLY, C_SLW, C_SLH, C_ICON, C_ICON_CLR, C_COL, C_COL_CLR, C_RESET, C_DELETE, C_ADD_BAR, C_ADD_TILE, C_AUTO_ALL, C_ZOOM_IN, C_ZOOM_OUT, C_CLOSE, C_MIN };
+enum { C_NONE, C_TAB, C_CHIP, C_VIS, C_AUTOPOS, C_AUTOSIZE, C_SLX, C_SLY, C_SLW, C_SLH, C_ICON, C_ICON_CLR, C_COL, C_COL_CLR, C_RESET, C_DELETE, C_ADD_BAR, C_ADD_TILE, C_AUTO_ALL, C_ZOOM_IN, C_ZOOM_OUT, C_CLOSE, C_MIN, C_TXT_EDIT, C_TXT_BOLD, C_TXT_COL };
 typedef struct { RECT r; int id, a; int lo, hi, val; } Ctl;
-static Ctl g_c[80]; static int g_nc;
+static Ctl g_c[96]; static int g_nc;
 static HWND g_w; static int g_tab, g_sel = -1, g_pscroll, g_sl = -1; static double g_zoom = 1.0, g_s = 1.0; static int g_panx, g_pany, g_W, g_H;
-static int g_ids[32]; static RECT g_rc[32]; static int g_nel;
+static int g_ids[40]; static RECT g_rc[40]; static int g_nel;
 static int g_drag, g_mode, g_sx, g_sy; static Place g_p0; static RECT g_r0; static DWORD g_live;
 
 static RECT RC(int l, int t, int r, int b) { RECT x = { l, t, r, b }; return x; }
@@ -21,10 +21,10 @@ static int panel_w(void) { RECT rc; GetClientRect(g_w, &rc); int w = rc.right * 
 static RECT canvas(void) { RECT rc; GetClientRect(g_w, &rc); return RC(px(16), cap_h() + px(56), rc.right - panel_w() - px(10), rc.bottom - px(16)); }
 static int unpx(int v) { double sc = cfg_num("scale"); if (sc <= 0) sc = 1.0; return (int)(v / sc); }
 static void tab_elements(int *out, int *n) {
-    static const int bar[] = { E_START, E_SEARCH, E_DESK, E_PREVIEW, E_CLOCK, E_TRAY, E_MODE, E_APPS }; *n = 0;
-    if (g_tab == 0) for (int i = 0; i < 8; i++) out[(*n)++] = bar[i]; else for (int e = E_SM_USER; e <= E_SM_MODE; e++) out[(*n)++] = e;
+    static const int bar[] = { E_START, E_SEARCH, E_DESK, E_PREVIEW, E_CLOCK, E_TRAY, E_MODE, E_NOTIF, E_BTN1, E_BTN2, E_BTN3, E_BTN4, E_TX1, E_TX2, E_TX3, E_APPS }; *n = 0;
+    if (g_tab == 0) for (int i = 0; i < 16; i++) out[(*n)++] = bar[i]; else for (int e = E_SM_USER; e <= E_SM_TX2; e++) out[(*n)++] = e;
 }
-static void refresh(void) { g_nel = g_tab == 0 ? bar_element_rects(g_ids, g_rc, 32, &g_W, &g_H) : start_element_rects(g_ids, g_rc, 32, &g_W, &g_H); if (g_W < 1) g_W = 1; if (g_H < 1) g_H = 1; }
+static void refresh(void) { g_nel = g_tab == 0 ? bar_element_rects(g_ids, g_rc, 40, &g_W, &g_H) : start_element_rects(g_ids, g_rc, 40, &g_W, &g_H); if (g_W < 1) g_W = 1; if (g_H < 1) g_H = 1; }
 static RECT rect_of(int e) { for (int i = 0; i < g_nel; i++) if (g_ids[i] == e) return g_rc[i]; return RC(0, 0, 0, 0); }
 static void commit(int live) {
     if (live && GetTickCount() - g_live < 70) return; g_live = GetTickCount(); app_save(); app_apply_all(); refresh(); if (g_w) InvalidateRect(g_w, NULL, FALSE);
@@ -38,16 +38,17 @@ static RECT to_canvas(RECT r, RECT cv) { return RC(cv.left - g_panx + (int)(r.le
 
 /* ----------------------------------------------------------------- panel */
 typedef struct { COLORREF bg, panel, text, dim, accent, ctl, border; } Pal;
+static const char *txid(int e) { return e == E_TX1 ? "tx1" : e == E_TX2 ? "tx2" : e == E_TX3 ? "tx3" : e == E_SM_TX1 ? "stx1" : e == E_SM_TX2 ? "stx2" : NULL; }
 static Pal pal(void) { Spec sp; app_spec(&sp); Pal p; p.bg = sp.bg; p.panel = sp.alt; p.text = sp.text; p.dim = c_mix(sp.text, sp.bg, 0.45); p.accent = app_accent(); p.ctl = c_mix(sp.bg, sp.text, 0.12); p.border = c_mix(sp.bg, sp.text, 0.32); return p; }
-static Ctl *add(int id, int a, RECT r) { if (g_nc >= 80) return &g_c[79]; Ctl *c = &g_c[g_nc++]; memset(c, 0, sizeof *c); c->id = id; c->a = a; c->r = r; return c; }
+static Ctl *add(int id, int a, RECT r) { if (g_nc >= 96) return &g_c[95]; Ctl *c = &g_c[g_nc++]; memset(c, 0, sizeof *c); c->id = id; c->a = a; c->r = r; return c; }
 static void button(HDC dc, const Pal *p, int id, const wchar_t *t, RECT r, int on) {
-    add(id, 0, r); if (cfg_bool("ui_pills")) { g_pill(dc, r, t, 1, on); return; }
+    add(id, 0, r); if (pill_on()) { g_pill(dc, r, t, 1, on); return; }
     g_fill(dc, r, on ? p->accent : p->ctl); g_frame(dc, r, on ? p->accent : p->border, 1); g_text(dc, t, r, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX, on ? RGB(255, 255, 255) : p->text);
 }
 static void toggle(HDC dc, const Pal *p, int id, const wchar_t *label, int on, int x, int y, int w) {
     RECT sw = RC(x + w - px(46), y + px(4), x + w, y + px(24)); add(id, 0, RC(x, y, x + w, y + px(28)));
     g_text(dc, label, RC(x, y, sw.left - px(8), y + px(28)), DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX, p->text);
-    if (cfg_bool("ui_pills")) { g_pill(dc, sw, on ? L"ON" : L"OFF", 2, on); return; }
+    if (pill_on()) { g_pill(dc, sw, on ? L"ON" : L"OFF", 2, on); return; }
     HBRUSH b = CreateSolidBrush(on ? p->accent : p->bg); HPEN pen = CreatePen(PS_SOLID, 2, on ? p->accent : p->dim); HGDIOBJ ob = SelectObject(dc, b), op = SelectObject(dc, pen); int h = sw.bottom - sw.top;
     RoundRect(dc, sw.left, sw.top, sw.right, sw.bottom, h, h); SelectObject(dc, ob); SelectObject(dc, op); DeleteObject(b); DeleteObject(pen);
     int d = h - px(6); int kx = on ? sw.right - d - px(3) : sw.left + px(3); HBRUSH k = CreateSolidBrush(on ? RGB(255, 255, 255) : p->dim); ob = SelectObject(dc, k); op = SelectObject(dc, GetStockObject(NULL_PEN)); Ellipse(dc, kx, sw.top + px(3), kx + d, sw.top + px(3) + d); SelectObject(dc, ob); SelectObject(dc, op); DeleteObject(k);
@@ -62,10 +63,10 @@ static void panel(HDC dc, const Pal *p, int W, int H) {
     int px0 = W - panel_w(), x = px0 + px(14), w = panel_w() - px(28), y = cap_h() + px(8) - g_pscroll; g_fill(dc, RC(px0, cap_h(), W, H), p->panel);
     HRGN rgn = CreateRectRgn(px0, cap_h(), W, H); SelectClipRgn(dc, rgn);
     HGDIOBJ of = SelectObject(dc, g_font_big); g_text(dc, g_tab == 0 ? L"Taskbar elements" : L"Start panel elements", RC(x, y, x + w, y + px(28)), DT_VCENTER | DT_SINGLELINE, p->text); SelectObject(dc, of); y += px(32);
-    int list[32], n; tab_elements(list, &n); int cx = x, rowh = px(30);                                     /* chips: click to select; dimmed = hidden */
+    int list[40], n; tab_elements(list, &n); int cx = x, rowh = px(30);                                     /* chips: click to select; dimmed = hidden */
     for (int i = 0; i < n; i++) { wchar_t nm[60]; w_from_utf8_buf(el_label(list[i]), nm, 60); const wchar_t *s = wcsncmp(nm, L"Start: ", 7) == 0 ? nm + 7 : nm; SIZE sz = { 0, 0 }; GetTextExtentPoint32W(dc, s, lstrlenW(s), &sz); int cw = sz.cx + px(22);
         if (cx + cw > x + w) { cx = x; y += rowh; } RECT r = RC(cx, y, cx + cw, y + px(26)); add(C_CHIP, list[i], r); int on = list[i] == g_sel, vis = el_show(list[i]);
-        if (cfg_bool("ui_pills")) g_pill(dc, r, s, 1, on); else { g_fill(dc, r, on ? p->accent : p->ctl); g_frame(dc, r, vis ? p->accent : p->border, 1); g_text(dc, s, r, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX, on ? RGB(255, 255, 255) : (vis ? p->text : p->dim)); }
+        if (pill_on()) g_pill(dc, r, s, 1, on); else { g_fill(dc, r, on ? p->accent : p->ctl); g_frame(dc, r, vis ? p->accent : p->border, 1); g_text(dc, s, r, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX, on ? RGB(255, 255, 255) : (vis ? p->text : p->dim)); }
         cx += cw + px(6); }
     y += rowh + px(10);
     if (g_sel >= 0) {
@@ -79,6 +80,7 @@ static void panel(HDC dc, const Pal *p, int W, int H) {
         int bw = (w - px(8)) / 2; button(dc, p, C_ICON, L"Icon image...", RC(x, y, x + bw, y + px(32)), 0); button(dc, p, C_ICON_CLR, L"Clear icon", RC(x + bw + px(8), y, x + w, y + px(32)), 0); y += px(38);
         button(dc, p, C_COL, L"Colour...", RC(x, y, x + bw, y + px(32)), 0); button(dc, p, C_COL_CLR, L"Clear colour", RC(x + bw + px(8), y, x + w, y + px(32)), 0); y += px(38);
         button(dc, p, C_RESET, L"Reset this", RC(x, y, x + bw, y + px(32)), 0); button(dc, p, C_DELETE, L"Delete (hide)", RC(x + bw + px(8), y, x + w, y + px(32)), 0); y += px(44);
+        if (txid(g_sel)) { button(dc, p, C_TXT_EDIT, L"Edit text...", RC(x, y, x + bw, y + px(32)), 0); button(dc, p, C_TXT_BOLD, L"Bold / normal", RC(x + bw + px(8), y, x + w, y + px(32)), 0); y += px(38); button(dc, p, C_TXT_COL, L"Text colour...", RC(x, y, x + w, y + px(32)), 0); y += px(44); }
     } else { g_text(dc, L"Click an element in the preview or a name above.", RC(x, y, x + w, y + px(40)), DT_WORDBREAK, p->dim); y += px(50); }
     button(dc, p, C_ADD_BAR, L"Add a program to the taskbar...", RC(x, y, x + w, y + px(32)), 0); y += px(38); button(dc, p, C_ADD_TILE, L"Add a program to Start tiles...", RC(x, y, x + w, y + px(32)), 0); y += px(38);
     button(dc, p, C_AUTO_ALL, L"Auto-adapt everything (reset all)", RC(x, y, x + w, y + px(32)), 0); y += px(40);
@@ -86,6 +88,7 @@ static void panel(HDC dc, const Pal *p, int W, int H) {
 }
 
 static void paint(HDC dc, int W, int H) {
+    ui_target("settings");
     Pal p = pal(); g_nc = 0; g_fill(dc, RC(0, 0, W, H), p.bg); SetBkMode(dc, TRANSPARENT); HGDIOBJ of = SelectObject(dc, g_font); refresh(); RECT cv = canvas(); view(cv);
     /* canvas: live preview */
     g_fill(dc, cv, c_mix(p.bg, RGB(0, 0, 0), 0.35)); HRGN rgn = CreateRectRgn(cv.left, cv.top, cv.right, cv.bottom); SelectClipRgn(dc, rgn);
@@ -108,7 +111,6 @@ static void paint(HDC dc, int W, int H) {
 }
 
 /* ------------------------------------------------------------ interaction */
-static Ctl *ctl_at(int x, int y) { for (int i = g_nc - 1; i >= 0; i--) if (in_rect(&g_c[i].r, x, y)) { return &g_c[i]; } return NULL; }
 
 static int pick_file(int img, char *out, int n) {
     static const wchar_t IMG[] = L"Images\0*.png;*.ico;*.jpg;*.jpeg;*.bmp;*.gif\0All files\0*.*\0"; static const wchar_t EXE[] = L"Programs\0*.exe;*.lnk;*.bat\0All files\0*.*\0";
@@ -138,8 +140,12 @@ static void do_ctl(Ctl *c, int x) {
     case C_SLX: case C_SLY: case C_SLW: case C_SLH: g_sl = c->id; slider_drag(x); return;
     case C_ICON: if (pick_file(1, b, 320)) el_set_icon(g_sel, b); else return; break;
     case C_ICON_CLR: el_set_icon(g_sel, ""); break;
-    case C_COL: { static COLORREF cust[16]; CHOOSECOLORW cc; memset(&cc, 0, sizeof cc); cc.lStructSize = sizeof cc; cc.hwndOwner = g_w; cc.rgbResult = el_color(g_sel, app_accent()); cc.lpCustColors = cust; cc.Flags = CC_RGBINIT | CC_FULLOPEN;
-        g_menu_depth++; BOOL ok = ChooseColorW(&cc); g_menu_depth--; if (!ok) return; char hx[8]; snprintf(hx, 8, "#%02X%02X%02X", GetRValue(cc.rgbResult), GetGValue(cc.rgbResult), GetBValue(cc.rgbResult)); el_set_color(g_sel, hx); break; }
+    case C_COL: { COLORREF c = el_color(g_sel, app_accent()); int r = pick_color_ex(g_w, c, &c); if (r == 0) return; char hx[8]; if (r == 2) hx[0] = 0; else snprintf(hx, 8, "#%02X%02X%02X", GetRValue(c), GetGValue(c), GetBValue(c)); el_set_color(g_sel, hx); break; }
+    case C_TXT_EDIT: case C_TXT_BOLD: case C_TXT_COL: { const char *id = txid(g_sel); JNode *o = cfg_node("texts"), *n = id && o ? json_get(o, id) : NULL; if (!n) return;
+        if (c->id == C_TXT_EDIT) { JNode *v = json_get(n, "text"); wchar_t w[160]; w_from_utf8_buf(v && v->s ? v->s : "", w, 160); if (!ui_input(g_w, L"Text shown on the bar / panel", w, 160)) return; char *u = utf8_from_w(w); json_put(n, "text", json_str(u)); free(u); el_set_show(g_sel, 1); }
+        else if (c->id == C_TXT_BOLD) { JNode *v = json_get(n, "bold"); json_put(n, "bold", json_str(v && v->s && !strcmp(v->s, "bold") ? "normal" : "bold")); }
+        else { JNode *v = json_get(n, "color"); COLORREF col = c_hex(v && v->s ? v->s : "", app_accent()); int r = pick_color_ex(g_w, col, &col); if (r == 0) return; char hx[8]; if (r == 2) hx[0] = 0; else snprintf(hx, 8, "#%02X%02X%02X", GetRValue(col), GetGValue(col), GetBValue(col)); json_put(n, "color", json_str(hx)); }
+        break; }
     case C_COL_CLR: el_set_color(g_sel, ""); break;
     case C_RESET: memset(&p, 0, sizeof p); p.aut = 1; p.autosize = 1; el_set_place(g_sel, &p); el_set_show(g_sel, 1); break;
     case C_DELETE: el_set_show(g_sel, 0); break;

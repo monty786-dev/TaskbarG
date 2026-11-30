@@ -232,3 +232,21 @@ JNode *fake_app(const wchar_t *path) {
     for (JNode *c = a ? a->child : NULL; c && !found; c = c->next) { JNode *v = json_get(c, "id"); if (v && v->s && !strcmp(v->s, id)) found = c; }
     free(id); return found;
 }
+
+/* tile / icon size modes: "AxB" = A columns x B rows; old names medium / wide / large still work */
+const char *SIZE_MODES[9] = { "1x1", "2x2", "3x3", "4x4", "5x5", "6x6", "1x2", "2x4", "3x6" };
+void size_mode_parse(const char *s, int *a, int *b) {
+    *a = 1; *b = 1; if (!s || !*s) return;
+    if (!strcmp(s, "wide")) { *a = 2; return; } if (!strcmp(s, "large")) { *a = 2; *b = 2; return; }
+    int x = 0, y = 0; if (sscanf(s, "%dx%d", &x, &y) == 2 && x >= 1 && y >= 1 && x <= 8 && y <= 8) { *a = x; *b = y; }
+}
+HICON icon_override_key(const wchar_t *key) {
+    JNode *o = cfg_node("icon_overrides"); if (!o || o->t != J_OBJ || !o->child) return NULL;
+    char *k = utf8_from_w(key); JNode *v = json_get(o, k); free(k); if (!v || v->t != J_STR || !v->s || !v->s[0]) return NULL;
+    wchar_t w[MAX_PATH]; w_from_utf8_buf(v->s, w, MAX_PATH); return img_to_icon(w, 48);
+}
+HICON icon_override(const wchar_t *path) { wchar_t key[MAX_PATH]; app_key(path, key, MAX_PATH); return icon_override_key(key); }
+void icon_override_set(const wchar_t *path, const char *image) {
+    JNode *o = cfg_node("icon_overrides"); if (!o) return; wchar_t key[MAX_PATH]; app_key(path, key, MAX_PATH); char *k = utf8_from_w(key);
+    if (image && image[0]) json_put(o, k, json_str(image)); else json_remove(o, k); free(k); app_save();
+}

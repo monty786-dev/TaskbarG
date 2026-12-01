@@ -153,3 +153,6 @@ HICON img_to_icon(const wchar_t *path, int size) {
     if (g_nico < 64) { lstrcpynW(g_ico[g_nico].path, path, MAX_PATH); g_ico[g_nico].size = size; g_ico[g_nico++].ic = ic; }
     return ic;
 }
+
+/* Same as img_fill_a, but the picture is moved up (negative dy) or down (positive dy) inside the bar. */
+int img_fill_at(HDC dc, const wchar_t *path, int W, int H, const char *mode, int alpha_pct, int dy) { RECT r = { 0, dy, W, H + dy }; return pic_draw(dc, path, r, mode, alpha_pct); }

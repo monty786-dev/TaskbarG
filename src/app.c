@@ -16,7 +16,7 @@ void app_run(const wchar_t *target, const wchar_t *params, int show) {
     if (!wcsncmp(target, L"winshell:", 9)) {                       /* built-in "apps" */
         const wchar_t *k = target + 9;
         if (!wcsncmp(k, L"settings", 8)) { if (k[8] == L':') { char *u = utf8_from_w(k + 9); settings_open_page(u); free(u); } else settings_open(-1); }
-        else if (!wcscmp(k, L"game")) game_open(); else if (!wcscmp(k, L"desktop")) app_toggle_desktop(); else if (!wcscmp(k, L"layout")) editor_open(0);
+        else if (!wcscmp(k, L"desktop")) app_toggle_desktop(); else if (!wcscmp(k, L"layout")) editor_open(0);
         return;
     }
     if (!wcsncmp(target, L"fake:", 5)) {                           /* icon-only apps: optionally forward to a real target */
@@ -121,7 +121,7 @@ static void set_autostart(void) {
 
 void app_apply_all(void) {
     apply_fonts();
-    bar_apply(); start_apply(); skin_apply(); reveal_apply(); desktop_apply(); game_apply(); sys_apply(); set_autostart(); settings_refresh(); if (editor_hwnd() && IsWindowVisible(editor_hwnd())) InvalidateRect(editor_hwnd(), NULL, FALSE);
+    bar_apply(); start_apply(); skin_apply(); reveal_apply(); desktop_apply(); sys_apply(); set_autostart(); settings_refresh(); if (editor_hwnd() && IsWindowVisible(editor_hwnd())) InvalidateRect(editor_hwnd(), NULL, FALSE);
 }
 
 void app_reload(void) {
@@ -140,7 +140,7 @@ void app_shutdown(void) {
     bar_restore_work_area();
     HWND wine = FindWindowW(L"Shell_TrayWnd", NULL);
     if (wine) ShowWindow(wine, SW_SHOW);
-    skin_shutdown(); reveal_destroy(); desktop_destroy(); game_destroy(); preview_destroy(); quick_destroy(); editor_destroy(); settings_destroy(); start_destroy(); tray_close(); g_glass_clear(); icons_close();
+    skin_shutdown(); reveal_destroy(); desktop_destroy(); preview_destroy(); quick_destroy(); editor_destroy(); settings_destroy(); start_destroy(); tray_close(); g_glass_clear(); icons_close();
     if (g_font) DeleteObject(g_font);
     if (g_font_big) DeleteObject(g_font_big);
     if (g_font_small) DeleteObject(g_font_small);

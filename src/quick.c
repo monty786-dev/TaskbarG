@@ -6,7 +6,7 @@
 #define CLASS_NAME L"WinShellQuick"
 typedef struct { const wchar_t *label; int glyph, act; } Tile;
 enum { Q_SET = 1, Q_EDIT, Q_GAME, Q_DESK, Q_SHOW, Q_WIN, Q_TASK, Q_RUN, Q_GLASS, Q_PILLS, Q_HIDE, Q_BACKUP };
-static const Tile TILES[] = { { L"Settings", G_GEAR, Q_SET }, { L"Layout editor", G_PANEL, Q_EDIT }, { L"Game mode", G_PLAY_, Q_GAME }, { L"Desktop mode", G_DESK, Q_DESK },
+static const Tile TILES[] = { { L"Settings", G_GEAR, Q_SET }, { L"Layout editor", G_PANEL, Q_EDIT }, { L"Desktop mode", G_DESK, Q_DESK },
     { L"Show desktop", G_MIN, Q_SHOW }, { L"Windows", G_PREVIEW, Q_WIN }, { L"Task manager", G_SYSTEM, Q_TASK }, { L"Run", G_RUN, Q_RUN },
     { L"Glass", G_SHADE, Q_GLASS }, { L"Pill style", G_PROGRAMS, Q_PILLS }, { L"Auto-hide", G_COLLAPSE, Q_HIDE }, { L"Backup", G_FOLDER, Q_BACKUP } };
 #define NT ((int)(sizeof TILES / sizeof TILES[0]))
@@ -25,7 +25,7 @@ void quick_close(void) { if (!g_vis) return; g_vis = 0; ShowWindow(g_w, SW_HIDE)
 static void act(int a) {
     quick_close();
     switch (a) {
-    case Q_SET: settings_open(-1); break; case Q_EDIT: editor_open(0); break; case Q_GAME: game_open(); break; case Q_DESK: app_toggle_desktop(); break;
+    case Q_SET: settings_open(-1); break; case Q_EDIT: editor_open(0); break; case Q_DESK: app_toggle_desktop(); break;
     case Q_SHOW: bar_show_desktop(); break; case Q_WIN: preview_toggle(); break; case Q_TASK: app_run(L"taskmgr.exe", NULL, SW_SHOWNORMAL); break; case Q_RUN: app_run(L"cmd.exe", NULL, SW_SHOWNORMAL); break;
     case Q_GLASS: cfg_set_bool("glass", !cfg_bool("glass")); app_save(); app_apply_all(); break; case Q_PILLS: cfg_set_bool("ui_pills", !cfg_bool("ui_pills")); app_save(); app_apply_all(); break;
     case Q_HIDE: cfg_set_bool("bar_autohide", !cfg_bool("bar_autohide")); app_save(); app_apply_all(); break; case Q_BACKUP: app_backup_save(NULL); break;

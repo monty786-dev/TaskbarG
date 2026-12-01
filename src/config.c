@@ -41,9 +41,8 @@ static const Def DEFAULTS[] = {
     A("glass_on","taskbar|start|settings|preview"), A("corner_on","taskbar|start|settings|titlebar"),
     I("window_alpha",100), I("quick_cols",4), I("quick_rows",3), I("skin_alpha",100), I("start_alpha",100), I("list_bg_alpha",0), I("tiles_bg_alpha",0), I("rail_bg_alpha",100),
     S("avatar_shape","circle"), I("avatar_border",0), S("avatar_border_color",""), S("user_font",""), I("user_font_size",0), B("user_bold",0),
-    I("bar_length",100), S("bar_bg_image",""), S("bar_bg_mode","fill"), I("bar_bg_alpha",100), I("search_h_bar",0), S("widget_text_color",""),
+    I("bar_length",100), S("bar_bg_image",""), S("bar_bg_mode","fill"), I("bar_bg_alpha",100), I("bar_bg_dy",0), I("search_h_bar",0), S("widget_text_color",""),
     I("run_line_th",3), S("run_line_mode","app"), S("run_line_color",""), I("run_line_seed",1), B("tb_ungroup",0),
-    B("dwm_enabled",0), B("dwm_blur",0), S("dwm_backdrop","none"), B("dwm_dark",0), S("dwm_corners","default"), S("dwm_border_color",""), S("dwm_caption_color",""), B("dwm_shadows",1), B("dwm_apply_apps",0),
     I("start_gap_up",8), I("start_gap_down",8), I("start_gap_left",8), I("start_gap_right",8), I("start_slide_dist",70),
     B("anim_bounce",0), S("anim_app_effect","fade"), S("anim_app_close_effect","fade"), B("anim_min_on",0), S("anim_min_effect","zoom"), I("anim_min_ms",200), B("anim_max_on",0), S("anim_max_effect","zoom"), I("anim_max_ms",220), B("anim_rest_on",0), S("anim_rest_effect","zoom"), I("anim_rest_ms",220),
     I("bar_icon_alpha",100), I("bar_text_alpha",100), I("start_icon_alpha",100), I("start_text_alpha",100),
@@ -73,7 +72,7 @@ static const Def DEFAULTS[] = {
     B("anim_app_on",0), S("anim_app_dir","up"), I("anim_app_ms",200),
     B("anim_app_close_on",0), S("anim_app_close_dir","down"), I("anim_app_close_ms",160),
     /* ---- window title bar (skin) ---- */
-    B("skin_enabled",1), S("skin_theme","windows10"), O("skin_custom_themes"), S("skin_color_mode","theme"),
+    B("skin_enabled",1), B("skin_autopin",1), S("skin_theme","windows10"), O("skin_custom_themes"), S("skin_color_mode","theme"),
     S("skin_color",""), B("skin_hide_native",0), I("skin_height",31),
     B("skin_btn_pin",1), B("skin_btn_snap",0), B("skin_btn_shade",0), B("skin_click_anim",1),
     O("skin_btn_hover"), I("skin_icon_size",0), I("skin_min_size",40), I("skin_max_size",40), I("skin_close_size",40), I("skin_extra_size",40), O("skin_icons"), O("skin_draft"), S("skin_title_align","auto"), S("skin_buttons_side","auto"), S("skin_icon_pos","auto"), A("skin_exclude",""),
@@ -85,7 +84,7 @@ static const Def DEFAULTS[] = {
     B("full_desktop",0), S("wallpaper",""), S("wallpaper_mode","fill"), S("desktop_color","#1E3A5F"), B("desktop_lock",0), B("desktop_grid",1),
     I("widget_alpha",75), B("analog_seconds",1), I("grid_size",96), I("desktop_icon_size",48), B("desktop_labels",1), A("desktop_items",""), B("sync_desktop_to_start",1), B("sync_start_to_desktop",1), A("sync_seen",""), A("desk_removed",""),
     /* ---- game mode ---- */
-    S("game_theme","ps5"), A("games",""), B("game_return",1), B("game_autostart",0), S("game_title","Games"),
+    
     /* ---- misc ---- */
     B("autostart",0), A("autostart_apps",""), A("pinned","explorer.exe"), A("run_history",""),
 };
@@ -235,4 +234,11 @@ void cfg_list_set(const char *key, const char **vals, int n) {
     JNode *arr = json_new(J_ARR);
     for (int i = 0; i < n; i++) json_push(arr, json_str(vals[i]));
     json_put(g_cfg, key, arr);
+}
+
+/* Put every setting back to the original defaults (saved theme files on disk are kept). */
+void cfg_reset(void) {
+    init_paths(); json_free(g_cfg); g_cfg = json_new(J_OBJ);
+    for (size_t i = 0; i < sizeof(DEFAULTS) / sizeof(DEFAULTS[0]); i++) json_put(g_cfg, DEFAULTS[i].key, make_default(&DEFAULTS[i]));
+    ensure_objects(); cfg_save();
 }

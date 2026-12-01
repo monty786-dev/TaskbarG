@@ -50,7 +50,7 @@ static const SkinTh *cur_theme(void) {
 
 typedef struct {
     HWND target, ov; DWORD orig_style; int style_changed; int hover, down; DWORD click_t; int click_btn;
-    HICON ic; wchar_t exe[MAX_PATH]; DWORD ic_t; int was_iconic;
+    HICON ic; wchar_t exe[MAX_PATH]; DWORD ic_t; int was_iconic; int autopin;
     RECT last; wchar_t title[128]; int active, was_zoomed, shaded, drag; POINT drag_start; RECT drag_rect; RECT saved; int snap;
 } Skin;
 void winalpha_tick(void); void winalpha_restore(void);
@@ -339,6 +339,9 @@ void skin_tick(void) {
         }
         if (s->was_iconic || !IsWindowVisible(s->ov)) { s->was_iconic = 0; s->last = (RECT){ 0, 0, 0, 0 }; ShowWindow(s->ov, SW_SHOWNA); sync_pos(s, 1); place_above(s); g_settle = 10; InvalidateRect(s->ov, NULL, FALSE); }   /* window came back from minimised */
         int act = fg == s->target || (fg && GetAncestor(fg, GA_ROOTOWNER) == s->target);
+        if (cfg_bool("skin_autopin") && act != s->autopin) {          /* focused = pinned on top; unfocused = normal (never a permanent topmost) */
+            s->autopin = act; SetWindowPos(s->target, act ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
         wchar_t tt[128]; GetWindowTextW(s->target, tt, 128);
         if (!s->ic || GetTickCount() - s->ic_t > 3000) { if (!s->exe[0]) window_process_path(s->target, s->exe, MAX_PATH); HICON ni = icon_for_window(s->target, s->exe); if (ni != s->ic) { s->ic = ni; InvalidateRect(s->ov, NULL, FALSE); } s->ic_t = GetTickCount(); }
         if (act != s->active || wcscmp(tt, s->title) || IsZoomed(s->target) != s->was_zoomed) { s->active = act; lstrcpyW(s->title, tt); s->was_zoomed = IsZoomed(s->target); InvalidateRect(s->ov, NULL, FALSE); }

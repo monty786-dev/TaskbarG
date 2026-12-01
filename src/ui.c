@@ -13,7 +13,7 @@ enum { D_HEAD, D_INFO, D_BOOL, D_SLIDER, D_FSLIDER, D_CHOICE, D_COLOR, D_STR, D_
 enum { A_OS_APPLY = 1, A_SHUFFLE_THEME, A_SHUFFLE_TILES, A_EDIT_TASKBAR, A_EDIT_START, A_RESET_LAYOUT, A_OPEN_CFG,
        A_RELOAD, A_RESTART, A_SYS_RESET, A_PANE_RESET, A_RESET_ELEMS, A_DESK_ADD, A_DESK_TILE, A_DESK_CLOCK, A_DESK_CAL, A_DESK_SYS, A_DESK_ARRANGE,
        A_DESK_SYNC, A_DESK_CLEAR, A_GAME_OPEN, A_GAME_ADD, A_RANDOM_OS, A_RANDOM_ALL, A_PILL_SHUFFLE, A_BACKUP_SAVE, A_BACKUP_RESTORE, A_SKIN_SAVE, A_SKIN_DEL, A_FAKE_ADD, A_DESK_IMAGE, A_ORD_CAT, A_ORD_DIV, A_ORD_APP, A_ORD_LIST, A_DESK_SHUF_TILES, A_DESK_SHUF_ICONS, A_SYS_SHUFFLE, A_LIST_SHUFFLE, A_DEFTB_SET, A_DEFTB_RESTORE, A_RUNLINE_SHUFFLE, A_DESK_ACLOCK_C, A_DESK_ACLOCK_S, A_DESK_SELALL,
-       A_GAME_DEL = 1000, A_FAKE_BASE = 2000, A_BUILTIN_BASE = 3000 };
+       A_LOOK_SAVE, A_LOOK_APPLY, A_RESET_ALL, A_GAME_DEL = 1000, A_FAKE_BASE = 2000, A_BUILTIN_BASE = 3000 };
 
 typedef struct { int type; const char *key, *label; int a, b; const char *opts; } Def;
 typedef struct { int type; char key[64]; char label[170]; char opts[900]; int a, b; int y, h; } Item;
@@ -104,6 +104,7 @@ static void build_personal(void) {
     add(D_COLOR, "accent", "Accent colour (empty = theme default)", 0, 0, NULL);
     add(D_HEAD, "", "Text and size", 0, 0, NULL); add(D_STR, "font", "Font name", 0, 0, NULL);
     add(D_SLIDER, "font_size", "Font size", 8, 32, NULL); add(D_FSLIDER, "scale", "UI scale (%)", 50, 300, NULL);
+    add(D_HEAD, "", "Save and recover looks", 0, 0, NULL); add(D_BUTTON, "", "Save current look as a theme file (asks for a name)", A_LOOK_SAVE, 0, NULL); add(D_BUTTON, "", "Apply a saved theme file", A_LOOK_APPLY, 0, NULL);
     add(D_HEAD, "", "Random", 0, 0, NULL);
     add(D_BUTTON, "", "Shuffle theme: every colour, title bar style and Wine controls", A_SHUFFLE_THEME, 0, NULL);
     add(D_BUTTON, "", "Shuffle pinned tiles: sizes and colours", A_SHUFFLE_TILES, 0, NULL);
@@ -152,7 +153,7 @@ static void build_skin(void) {
         S_("skin_height", "Title bar height (with Wine title bar removed)", 22, 56),
         S_("skin_icon_size", "Window icon size (0 = automatic, px)", 0, 40), S_("skin_min_size", "Minimise icon size %", 20, 90), S_("skin_max_size", "Maximise / restore icon size %", 20, 90), S_("skin_close_size", "Close icon size %", 20, 90), S_("skin_extra_size", "Pin / snap / roll-up icon size %", 20, 90), C_("skin_title_align", "Title text alignment", "auto|left|center|right"), C_("skin_icon_pos", "Window icon position", "auto|left|title=Next to title|off"), C_("skin_buttons_side", "Buttons side", "auto|left|right"), K_("skin_color", "Title bar colour (empty = theme)"),
         B_("skin_btn_pin", "Pin (always on top) button"), B_("skin_btn_snap", "Snap button"), B_("skin_btn_shade", "Roll-up button"),
-        B_("skin_click_anim", "Click animation on buttons"), H_("Button hover colours (empty = theme)"),
+        B_("skin_click_anim", "Click animation on buttons"), B_("skin_autopin", "Pin the focused window automatically (its title bar stays on top while focused)"), H_("Button hover colours (empty = theme)"),
         K_("skin_btn_hover.min", "Minimise hover"), K_("skin_btn_hover.max", "Maximise / restore hover"), K_("skin_btn_hover.close", "Close hover"),
         K_("skin_btn_hover.pin", "Pin hover"), K_("skin_btn_hover.snap", "Snap hover"), K_("skin_btn_hover.shade", "Roll-up hover"),
         H_("Your own button icons (png / ico)"), P_("skin_icons.min", "Minimise", "img"), P_("skin_icons.max", "Maximise", "img"), P_("skin_icons.restore", "Restore", "img"), P_("skin_icons.close", "Close", "img"), P_("skin_icons.pin", "Pin", "img"), P_("skin_icons.snap", "Snap", "img"), P_("skin_icons.shade", "Roll-up", "img"),
@@ -178,29 +179,18 @@ static void build_desktop(void) {
         X_(A_DESK_ARRANGE, "Auto-arrange items"), X_(A_DESK_CLEAR, "Remove all desktop items") };
     add(D_INFO, "", "Right-click the desktop for the same options. Drag items to move them, drag the corner square to resize, right-click an item to lock it or change its size and icon.", 0, 0, NULL); add_defs(d, (int)(sizeof d / sizeof d[0]));
 }
-static void build_game(void) {
-    static const Def d[] = { C_("game_theme", "Game mode interface", "ps5=PlayStation 5|steam=Steam Big Picture|switch=Nintendo Switch|xbox=Xbox|retro=Retro list"), T_("game_title", "Title text"),
-        B_("game_return", "Come back to game mode when a game closes"), B_("game_autostart", "Open game mode when WinShell starts"), X_(A_GAME_OPEN, "Open game mode now"), X_(A_GAME_ADD, "Add a game...") };
-    add(D_INFO, "", "Arrow keys / controller D-pad move, Enter / A play, O / Y opens this page, Esc / B exits. Each game can have its own icon, background picture, description and colour.", 0, 0, NULL); add_defs(d, (int)(sizeof d / sizeof d[0]));
-    JNode *g = cfg_node("games"); int i = 0;
-    for (JNode *c = g ? g->child : NULL; c; c = c->next, i++) { char k[64]; JNode *nm = json_get(c, "name"); add(D_HEAD, "", nm && nm->s && nm->s[0] ? nm->s : "Game", 0, 0, NULL);
-        snprintf(k, 64, "games.%d.name", i); add(D_STR, k, "Name", 0, 0, NULL); snprintf(k, 64, "games.%d.path", i); add(D_FILE, k, "Program to start", 0, 0, "exe");
-        snprintf(k, 64, "games.%d.icon", i); add(D_FILE, k, "Icon / cover image", 0, 0, "img"); snprintf(k, 64, "games.%d.bg", i); add(D_FILE, k, "Background image", 0, 0, "img");
-        snprintf(k, 64, "games.%d.desc", i); add(D_STR, k, "Description", 0, 0, NULL); snprintf(k, 64, "games.%d.color", i); add(D_COLOR, k, "Tile colour (when no image)", 0, 0, NULL);
-        snprintf(k, 64, "games.%d.args", i); add(D_STR, k, "Start arguments", 0, 0, NULL); add(D_BUTTON, "", "Remove this game", A_GAME_DEL + i, 0, NULL); }
-}
-static const char *BUILTIN_APPS[] = { "winshell:settings", "winshell:game", "winshell:desktop", "winshell:layout" };
+static const char *BUILTIN_APPS[] = { "winshell:settings", "winshell:desktop", "winshell:layout" };
 static void build_fake(void) {
-    add(D_INFO, "", "Fake apps are icon-only launchers: pick an image, give it a name, and optionally a program or action it opens. WinShell's own Settings, Game mode, desktop switch and layout editor are available as apps too. Add any of them to the Start list, tiles, taskbar, desktop or tray.", 0, 0, NULL);
+    add(D_INFO, "", "Fake apps are icon-only launchers: pick an image, give it a name, and optionally a program or action it opens. WinShell's own Settings, desktop switch and layout editor are available as apps too. Add any of them to the Start list, tiles, taskbar, desktop or tray.", 0, 0, NULL);
     add(D_BUTTON, "", "Add a fake app from an image...", A_FAKE_ADD, 0, NULL);
     JNode *a = cfg_node("fake_apps"); int i = 0;
     for (JNode *c = a ? a->child : NULL; c; c = c->next, i++) { char k[64]; JNode *nm = json_get(c, "name"); add(D_HEAD, "", nm && nm->s ? nm->s : "App", 0, 0, NULL);
         snprintf(k, 64, "fake_apps.%d.name", i); add(D_STR, k, "Name", 0, 0, NULL); snprintf(k, 64, "fake_apps.%d.icon", i); add(D_FILE, k, "Icon image", 0, 0, "img");
-        snprintf(k, 64, "fake_apps.%d.target", i); add(D_STR, k, "Opens (program path or winshell:settings / winshell:game / winshell:desktop)", 0, 0, NULL);
+        snprintf(k, 64, "fake_apps.%d.target", i); add(D_STR, k, "Opens (program path or winshell:settings / winshell:desktop)", 0, 0, NULL);
         add(D_BUTTON, "", "Add to Start list and tiles", A_FAKE_BASE + i * 10, 0, NULL); add(D_BUTTON, "", "Add to taskbar", A_FAKE_BASE + i * 10 + 1, 0, NULL); add(D_BUTTON, "", "Add to desktop", A_FAKE_BASE + i * 10 + 2, 0, NULL);
         add(D_BUTTON, "", "Add to tray", A_FAKE_BASE + i * 10 + 3, 0, NULL); add(D_BUTTON, "", "Remove this fake app", A_FAKE_BASE + i * 10 + 4, 0, NULL); }
     add(D_HEAD, "", "Built-in WinShell apps", 0, 0, NULL);
-    for (int b = 0; b < 4; b++) { wchar_t w[MAX_PATH], nm[128]; w_from_utf8_buf(BUILTIN_APPS[b], w, MAX_PATH); display_name(w, nm, 128); char *n8 = utf8_from_w(nm); add(D_INFO, "", n8, 0, 0, NULL); free(n8);
+    for (int b = 0; b < 3; b++) { wchar_t w[MAX_PATH], nm[128]; w_from_utf8_buf(BUILTIN_APPS[b], w, MAX_PATH); display_name(w, nm, 128); char *n8 = utf8_from_w(nm); add(D_INFO, "", n8, 0, 0, NULL); free(n8);
         add(D_BUTTON, "", "Add to Start list and tiles", A_BUILTIN_BASE + b * 10, 0, NULL); add(D_BUTTON, "", "Add to taskbar", A_BUILTIN_BASE + b * 10 + 1, 0, NULL); add(D_BUTTON, "", "Add to desktop", A_BUILTIN_BASE + b * 10 + 2, 0, NULL); add(D_BUTTON, "", "Add to tray", A_BUILTIN_BASE + b * 10 + 3, 0, NULL); }
 }
 static void add_order(const char *key, const char *head) {
@@ -217,7 +207,7 @@ static void build_barbtns(void) {
     add(D_HEAD, "", "Notification / quick panel button", 0, 0, NULL); add(D_ELEM, el_id(E_NOTIF), el_label(E_NOTIF), E_NOTIF, 0, NULL);
     add(D_SLIDER, "quick_cols", "Notification panel: columns (3-8)", 3, 8, NULL); add(D_SLIDER, "quick_rows", "Notification panel: rows (3-6)", 3, 6, NULL);
     for (int k = 0; k < 4; k++) { char key[80], hd[40]; snprintf(hd, 40, "Custom button %d", k + 1); add(D_HEAD, "", hd, 0, 0, NULL); add(D_ELEM, el_id(E_BTN1 + k), el_label(E_BTN1 + k), E_BTN1 + k, 0, NULL);
-        snprintf(key, 80, "bar_buttons.btn%d.action", k + 1); add(D_STR, key, "Opens (program path, winshell:settings, winshell:game, winshell:desktop, winshell:layout)", 0, 0, NULL); }
+        snprintf(key, 80, "bar_buttons.btn%d.action", k + 1); add(D_STR, key, "Opens (program path, winshell:settings, winshell:desktop, winshell:layout)", 0, 0, NULL); }
     for (int k = 0; k < 5; k++) { char key[80], hd[40]; const char *id = k == 0 ? "tx1" : k == 1 ? "tx2" : k == 2 ? "tx3" : k == 3 ? "stx1" : "stx2"; int el = k < 3 ? E_TX1 + k : E_SM_TX1 + (k - 3);
         snprintf(hd, 40, k < 3 ? "Taskbar text %d" : "Start panel text %d", k < 3 ? k + 1 : k - 2); add(D_HEAD, "", hd, 0, 0, NULL); add(D_ELEM, el_id(el), el_label(el), el, 0, NULL);
         snprintf(key, 80, "texts.%s.text", id); add(D_STR, key, "Text", 0, 0, NULL); snprintf(key, 80, "texts.%s.font", id); add(D_STR, key, "Font (empty = default)", 0, 0, NULL);
@@ -265,7 +255,7 @@ static const Def D_TASKBAR[] = {
   S_("bar_gap", "Floating: gap from the edge (px)", 0, 60), C_("bar_style", "Bar style", "flat|raised"), K_("bar_color", "Bar colour (empty = theme)"),
   B_("reserve_work_area", "Maximised windows stop at the bar"),
   B_("hide_wine_taskbar", "Hide Wine's own taskbar"), B_("tray_icons", "Show tray icons"), B_("show_separator", "Separator between pinned and open apps"), B_("show_preview_button", "Window list button"),
-  S_("bar_length", "Taskbar length (% of the screen edge)", 20, 100), P_("bar_bg_image", "Taskbar background image", "img"), C_("bar_bg_mode", "Background image fit", "fill|fit|stretch|center|tile"), S_("bar_bg_alpha", "Background image visibility %", 0, 100),
+  S_("bar_length", "Taskbar length (% of the screen edge)", 20, 100), P_("bar_bg_image", "Taskbar background image", "img"), C_("bar_bg_mode", "Background image fit", "fill|fit|stretch|center|tile"), S_("bar_bg_alpha", "Background image visibility %", 0, 100), S_("bar_bg_dy", "Background image position: up / down (px)", -200, 200),
   S_("search_h_bar", "Search box height (0 = automatic, px)", 0, 80),
   H_("Running app marks"), S_("run_line_th", "Bottom line thickness (very thick = highlights the whole button)", 1, 60), C_("run_line_mode", "Line colour", "app=According to the app|color=Selected colour|random=Random colour"),
   K_("run_line_color", "Selected line colour"), X_(A_RUNLINE_SHUFFLE, "Random colour shuffle for the lines"), B_("tb_ungroup", "A new window / tab of an app gets its own taskbar button") };
@@ -304,7 +294,7 @@ static const Def D_PROFILE[] = { C_("avatar_shape", "Picture shape", "circle|rou
   I_("The picture can also be resized in the layout editor: select the profile element and turn Auto size off.") };
 
 static const Def D_SYSTEM[] = { B_("autostart", "Start WinShell with Windows"), T_("user_name", "User name"), P_("user_photo", "Profile picture", "img"),
-  X_(A_OPEN_CFG, "Open config.json in Notepad"), H_("Default taskbar"), X_(A_DEFTB_SET, "Set WinShell as the default taskbar (C:\\windows\\wfm.exe)"), X_(A_DEFTB_RESTORE, "Restore the original taskbar"), H_("Backup and restore"),
+  X_(A_RESET_ALL, "RESET ALL settings to the original defaults"), X_(A_OPEN_CFG, "Open config.json in Notepad"), H_("Default taskbar"), X_(A_DEFTB_SET, "Set WinShell as the default taskbar (C:\\windows\\wfm.exe)"), X_(A_DEFTB_RESTORE, "Restore the original taskbar"), H_("Backup and restore"),
   X_(A_BACKUP_SAVE, "Back up settings, images, icons and shortcuts to a file..."), X_(A_BACKUP_RESTORE, "Restore from a backup file..."), X_(A_RELOAD, "Reload settings from file"), X_(A_RESTART, "Restart WinShell") };
 
 #define DEFS(a) a, (int)(sizeof a / sizeof a[0]), NULL
@@ -336,7 +326,6 @@ static const Page PAGES[] = {
   { "Start panel", "Categories and dividers", NULL, 0, build_cats },
   { "Start panel", "Profile picture and name", DEFS(D_PROFILE) },
   { "Desktop and games", "Full desktop", NULL, 0, build_desktop },
-  { "Desktop and games", "Game mode", NULL, 0, build_game },
   { "Window title bar", "Title bar", NULL, 0, build_skin },
   { "Window title bar", "Title bar exceptions", NULL, 0, build_skin_ex },
   { "Wine controls", "Wine controls", NULL, 0, build_sys },
@@ -740,6 +729,9 @@ static void do_action(int a) {
     case A_ORD_DIV: { JNode *arr = cfg_node(g_btn_key); if (arr) json_push(arr, json_str("div:3")); changed(); break; }
     case A_ORD_APP: { char b[320]; if (pick_file("exe", b, 320)) order_add_program(g_btn_key, b); changed(); break; }
     case A_ORD_LIST: { wchar_t w[MAX_PATH]; if (start_choose_app(g_hwnd, w)) { char *pu = utf8_from_w(w); order_add_program(g_btn_key, pu); free(pu); } changed(); break; }
+    case A_LOOK_SAVE: look_save(g_hwnd); break;
+    case A_LOOK_APPLY: look_apply(g_hwnd); changed(); break;
+    case A_RESET_ALL: if (app_confirm(g_hwnd, L"Reset all settings", L"Put every setting back to its original default? Theme files saved on disk are kept. This cannot be undone.")) { cfg_reset(); changed(); } break;
     case A_PILL_SHUFFLE: srand(GetTickCount()); cfg_set_int("pill_seed", 1 + rand() % 9999); cfg_set_bool("ui_pills", 1); changed(); break;
     case A_BACKUP_SAVE: app_backup_save(g_hwnd); break;
     case A_BACKUP_RESTORE: app_backup_restore(g_hwnd); break;
@@ -751,14 +743,11 @@ static void do_action(int a) {
     case A_DESK_ADD: case A_DESK_TILE: { char b[320]; if (pick_file("exe", b, 320)) { wchar_t w[MAX_PATH]; w_from_utf8_buf(b, w, MAX_PATH); desktop_add_shortcut(w, a == A_DESK_ADD ? "shortcut" : "tile"); changed(); } break; }
     case A_DESK_CLOCK: desktop_add_widget("clock"); changed(); break; case A_DESK_CAL: desktop_add_widget("calendar"); changed(); break; case A_DESK_SYS: desktop_add_widget("system"); changed(); break;
     case A_DESK_ARRANGE: desktop_arrange(); break; case A_DESK_SYNC: desktop_sync(); changed(); break; case A_DESK_CLEAR: desktop_clear(); changed(); break;
-    case A_GAME_OPEN: game_open(); break;
-    case A_GAME_ADD: { char b[320]; JNode *g = cfg_node("games"); if (g && g->t == J_ARR && pick_file("exe", b, 320)) { JNode *o = json_new(J_OBJ); wchar_t w[MAX_PATH], nm[128]; w_from_utf8_buf(b, w, MAX_PATH); display_name(w, nm, 128); char *nu = utf8_from_w(nm);
-            json_put(o, "name", json_str(nu)); free(nu); json_put(o, "path", json_str(b)); json_put(o, "icon", json_str("")); json_put(o, "bg", json_str("")); json_put(o, "desc", json_str("")); json_put(o, "color", json_str("")); json_put(o, "args", json_str("")); json_push(g, o); changed(); } break; }
     default:
-        if (a >= A_BUILTIN_BASE) { int b = (a - A_BUILTIN_BASE) / 10, kind = (a - A_BUILTIN_BASE) % 10; if (b < 4) add_path_to(BUILTIN_APPS[b], kind); }
+        if (a >= A_BUILTIN_BASE) { int b = (a - A_BUILTIN_BASE) / 10, kind = (a - A_BUILTIN_BASE) % 10; if (b < 3) add_path_to(BUILTIN_APPS[b], kind); }
         else if (a >= A_FAKE_BASE) { int i = (a - A_FAKE_BASE) / 10, kind = (a - A_FAKE_BASE) % 10; JNode *fa = cfg_node("fake_apps"), *f = fa ? fa->child : NULL; for (int k = 0; f && k < i; k++) f = f->next;
             if (f) { JNode *id = json_get(f, "id"); if (kind == 4) { array_remove("fake_apps", i); changed(); } else if (id && id->s) { char p[80]; snprintf(p, 80, "fake:%s", id->s); add_path_to(p, kind); } } }
-        else if (a >= A_GAME_DEL) { array_remove("games", a - A_GAME_DEL); changed(); } break;
+        break;
     case A_OPEN_CFG: notepad_config(); break;
     case A_RELOAD: app_reload(); settings_refresh(); break;
     case A_RESTART: app_restart(); break;

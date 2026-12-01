@@ -16,11 +16,10 @@ static void forward_to_running(int code, const wchar_t *text) {
 int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     (void)inst; (void)prev; (void)cmd; (void)show;
     int argc = 0; wchar_t **argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    const wchar_t *open_path = NULL; int restart = 0, game = 0;
+    const wchar_t *open_path = NULL; int restart = 0;
     for (int i = 1; i < argc; i++) {
         if (!wcscmp(argv[i], L"--restart")) restart = 1;
         else if (!wcscmp(argv[i], L"--open") && i + 1 < argc) open_path = argv[++i];
-        else if (!wcscmp(argv[i], L"--game")) game = 1;
     }
     if (restart) Sleep(2000);
 
@@ -45,7 +44,6 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
         JNode *as = cfg_node("autostart_apps");
         for (JNode *c = as ? as->child : NULL; c; c = c->next) { wchar_t w[MAX_PATH]; if (c->s && c->s[0]) { w_from_utf8_buf(c->s, w, MAX_PATH); app_run(w, NULL, SW_SHOWNORMAL); } }
     }
-    if (game || cfg_bool("game_autostart")) game_open();
 
     MSG msg;
     while (GetMessageW(&msg, NULL, 0, 0) > 0) { TranslateMessage(&msg); DispatchMessageW(&msg); }

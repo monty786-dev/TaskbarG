@@ -141,6 +141,10 @@ int      img_cover(HDC dc, const wchar_t *path, RECT r, int alpha_pct);
 int      ui_input(HWND owner, const wchar_t *title, wchar_t *buf, int n);          /* 1 = OK */
 int      pick_color_ex(HWND owner, COLORREF cur, COLORREF *out);                   /* 1 chosen, 2 default, 0 cancel */
 void     app_backup_save(HWND owner);
+void     look_save(HWND owner);
+void     look_apply(HWND owner);
+void     cfg_reset(void);
+int      img_fill_at(HDC dc, const wchar_t *path, int W, int H, const char *mode, int alpha_pct, int dy);
 void     app_backup_restore(HWND owner);
 void     app_toggle_desktop(void);
 void     shuffle_os(int everything);
@@ -290,7 +294,7 @@ void tray_add_app(const wchar_t *path);
 int  tray_click(int x, int y, int button);   /* 0 left, 1 right, 2 double */
 void tray_close(void);
 
-/* desktop.c / gamemode.c */
+/* desktop.c */
 void desktop_apply(void);
 void desktop_tick(void);
 void desktop_sync(void);
@@ -302,11 +306,6 @@ void desktop_select_all(void);
 void desktop_add_image(const wchar_t *img, const wchar_t *target);
 void desktop_arrange(void);
 void desktop_clear(void);
-void game_open(void);
-void game_close(void);
-void game_apply(void);
-void game_destroy(void);
-int  game_is_open(void);
 
 /* misc */
 void deftb_set(HWND owner);

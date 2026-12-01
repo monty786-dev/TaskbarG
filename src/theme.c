@@ -202,7 +202,7 @@ void shuffle_os(int everything) {
     srand(GetTickCount()); os_theme_apply(os_theme_name(rand() % os_theme_count()));
     if (!everything) return;
     shuffle_theme();
-    static const char *shapes[] = { "none", "circle", "square", "rounded" }, *sizes[] = { "small", "normal", "large" }, *views[] = { "tiles", "grid3", "grid4", "list2" }, *games[] = { "ps5", "steam", "switch", "xbox", "retro" }, *styles[] = { "ninebox", "winlogo", "orb" };
+    static const char *shapes[] = { "none", "circle", "square", "rounded" }, *sizes[] = { "small", "normal", "large" }, *views[] = { "tiles", "grid3", "grid4", "list2" }, *styles[] = { "ninebox", "winlogo", "orb" };
     cfg_set_str("icon_shape", shapes[rand() % 4]); cfg_set_int("glass_opacity", 60 + rand() % 41); cfg_set_int("tile_level", 3 + rand() % 4); cfg_set_str("start_size", sizes[rand() % 3]);
-    cfg_set_str("pane_view", views[rand() % 4]); cfg_set_str("game_theme", games[rand() % 5]); cfg_set_str("start_style", styles[rand() % 3]); cfg_set_int("pill_seed", 1 + rand() % 9999);
+    cfg_set_str("pane_view", views[rand() % 4]);  cfg_set_str("start_style", styles[rand() % 3]); cfg_set_int("pill_seed", 1 + rand() % 9999);
 }

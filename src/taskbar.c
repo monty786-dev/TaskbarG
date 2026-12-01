@@ -419,7 +419,7 @@ static void draw_clock(HDC dc, RECT r, const Theme *th) {
 static void draw(HDC dc, int W, int H) {
     Theme th = app_theme(1); Layout L; do_layout(W, H, &L); int vert = bar_vertical();
     if (glass_on("taskbar")) g_glass_blit(dc, 0, W, H, th.bg); else g_fill(dc, R(0, 0, W, H), th.bg);
-    if (cfg_str("bar_bg_image")[0]) { wchar_t bg[MAX_PATH]; w_from_utf8_buf(cfg_str("bar_bg_image"), bg, MAX_PATH); img_fill_a(dc, bg, W, H, cfg_str("bar_bg_mode"), cfg_int("bar_bg_alpha")); }
+    if (cfg_str("bar_bg_image")[0]) { wchar_t bg[MAX_PATH]; w_from_utf8_buf(cfg_str("bar_bg_image"), bg, MAX_PATH); img_fill_at(dc, bg, W, H, cfg_str("bar_bg_mode"), cfg_int("bar_bg_alpha"), px(cfg_int("bar_bg_dy"))); }
     SetBkMode(dc, TRANSPARENT); HGDIOBJ old_font = SelectObject(dc, g_font);
     if (!strcmp(cfg_str("bar_style"), "raised")) { g_fill(dc, R(0, 0, W, 1), RGB(223, 223, 223)); g_fill(dc, R(0, 1, W, 2), RGB(255, 255, 255)); }
     if (L.r[E_START].right > L.r[E_START].left) draw_start(dc, L.r[E_START], &th, g_hover == H_START);
@@ -551,10 +551,9 @@ void bar_close_all_windows(void) {
 }
 
 static void bar_menu(void) {
-    const wchar_t *lab[] = { L"Show desktop", L"Close all windows", L"Game mode", NULL, L"Taskbar settings", L"Layout editor...", L"Settings", L"Reload settings", NULL, L"Exit taskbar" };
-    int id[] = { 1, 2, 8, -1, 3, 4, 5, 6, -1, 7 }, fl[] = { 0, 0, 0, 0, 0, g_edit_layout == 1 ? MF_CHECKED : 0, 0, 0, 0, 0 };
-    int cmd = popup(lab, id, fl, 10);
-    if (cmd == 8) { game_open(); return; }
+    const wchar_t *lab[] = { L"Show desktop", L"Close all windows", NULL, L"Taskbar settings", L"Layout editor...", L"Settings", L"Reload settings", NULL, L"Exit taskbar" };
+    int id[] = { 1, 2, -1, 3, 4, 5, 6, -1, 7 }, fl[] = { 0, 0, 0, 0, g_edit_layout == 1 ? MF_CHECKED : 0, 0, 0, 0, 0 };
+    int cmd = popup(lab, id, fl, 9);
     if (cmd == 1) bar_show_desktop(); else if (cmd == 2) bar_close_all_windows();
     else if (cmd == 3) settings_open_page("Taskbar"); else if (cmd == 4) editor_open(0);
     else if (cmd == 5) settings_open(-1); else if (cmd == 6) app_reload(); else if (cmd == 7) PostMessageW(g_bar_hwnd, WM_CLOSE, 0, 0);
@@ -660,7 +659,7 @@ static void check_hide(void) {
         hide = 0; if (g_menu_depth > 0 || g_start_visible || cursor_in_bar(6) || g_edit_layout) g_reveal_until = now + (DWORD)g_reveal_len * 1000;
     }
     if (g_edit_layout == 1) hide = 0;
-    int gaming = game_is_open(); if (gaming) hide = 1;                 /* the game launcher owns the whole screen */
+    int gaming = 0;                 /* the game launcher owns the whole screen */
     if (hide != g_bar_hidden) bar_set_hidden(hide);
     reveal_show(g_bar_hidden && cfg_bool("strip_enabled") && !bar_fg_excluded() && !gaming);
 }

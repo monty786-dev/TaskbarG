@@ -12,6 +12,16 @@ Command line: `WinShell.exe [--game] [--restart] [--open <path>]`.
 
 Local: `sudo apt install gcc-mingw-w64-x86-64 gcc-mingw-w64-i686 && make`. Without MinGW: `tools/syntax-check/check.sh` type-checks everything against stub headers.
 
+## Update (latest round)
+- **Game mode removed** (window, menu entries, `--game`, Settings page, game library).
+- **Reset all settings:** Settings > Startup and user > RESET ALL. Theme files on disk are kept.
+- **Focused title bar pinned automatically:** Settings > Title bar > "Pin the focused window automatically" (on by default). Only the focused window is topmost; when it loses focus it returns to normal.
+- **Taskbar background image:** a position slider moves it up and down.
+- **Save and recover looks:** Settings > Personalization > "Save current look as a theme file" asks for a name and writes `ProgramData\WinShell\themes\<name>.wstheme`. "Apply a saved theme file" restores it. The file covers colours, title bar style, Wine colours, icon shape, pill style, glass and corners.
+- **Auto-start programs:** Settings > System > Auto-start programs (remove a row to turn it off).
+
+Not done yet: draggable app tiles, the -1 to -5 tile levels and 1.5x to 5.5x sizes, automatic vertical-mode layout for the clock and Start elements, and random-shuffle buttons for every element type. The theme save covers the main look, not every element.
+
 ## Update (this round)
 - **Title bar z-order (request 14):** the title bar is now created as an *owned* window of its target, so Windows keeps it directly above the target and brings them forward together on activate, minimise and restore. Only the topmost band is matched, so inactive bars never cover other windows. A re-entrancy guard prevents event loops. Wine's X11 driver honours owner stacking; if a particular Wine build does not, tell me the build and I will add a re-assert workaround.
 - **Round corners:** the radius is now a percentage of the shorter side (0 = square, 50 = full circle). Setting 50 on a square window gives a circle.

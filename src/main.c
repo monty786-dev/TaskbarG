@@ -40,6 +40,10 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     if (!bar_create()) { MessageBoxW(NULL, L"Could not create the taskbar window.", L"WinShell", MB_ICONERROR); return 1; }
     app_apply_all();
     if (open_path) app_run(L"explorer.exe", open_path, SW_SHOWNORMAL);
+    if (!restart) {                                       /* auto-start programs (not on --restart) */
+        JNode *as = cfg_node("autostart_apps");
+        for (JNode *c = as ? as->child : NULL; c; c = c->next) { wchar_t w[MAX_PATH]; if (c->s && c->s[0]) { w_from_utf8_buf(c->s, w, MAX_PATH); app_run(w, NULL, SW_SHOWNORMAL); } }
+    }
 
     MSG msg;
     while (GetMessageW(&msg, NULL, 0, 0) > 0) { TranslateMessage(&msg); DispatchMessageW(&msg); }

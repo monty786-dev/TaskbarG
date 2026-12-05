@@ -89,3 +89,7 @@ W_(BOOL) ShellExecuteExW(SHELLEXECUTEINFOW *); W_(DWORD) WaitForSingleObject(HAN
 W_(HBITMAP) CreateBitmap(int, int, UINT, UINT, const void *); W_(HICON) CreateIconIndirect(ICONINFO *); W_(BOOL) CopyFileW(LPCWSTR, LPCWSTR, BOOL); W_(BOOL) GetSaveFileNameW(OPENFILENAMEW *); W_(DWORD) GetFileSize(HANDLE, LPDWORD); W_(BOOL) SHCreateDirectoryExW_(void);
 
 W_(BOOL) MoveFileW(LPCWSTR, LPCWSTR); W_(BOOL) SetFileAttributesW(LPCWSTR, DWORD);
+typedef struct { DWORD ExceptionCode, ExceptionFlags; void *ExceptionRecord; void *ExceptionAddress; DWORD NumberParameters; } EXCEPTION_RECORD;
+typedef struct { EXCEPTION_RECORD *ExceptionRecord; void *ContextRecord; } EXCEPTION_POINTERS;
+typedef LONG (WINAPI *LPTOP_LEVEL_EXCEPTION_FILTER)(EXCEPTION_POINTERS *);
+W_(LPTOP_LEVEL_EXCEPTION_FILTER) SetUnhandledExceptionFilter(LPTOP_LEVEL_EXCEPTION_FILTER);

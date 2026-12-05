@@ -28,8 +28,8 @@ void app_run(const wchar_t *target, const wchar_t *params, int show) {
     /* resolve bare names like "notepad.exe" the same way the Python app does */
     find_exe(target, full, MAX_PATH);
     HINSTANCE r = ShellExecuteW(NULL, L"open", full, params, NULL, show ? show : SW_SHOWNORMAL);
-    if ((INT_PTR)r <= 32 && wcscmp(full, target) != 0)
-        ShellExecuteW(NULL, L"open", target, params, NULL, show ? show : SW_SHOWNORMAL);
+    if ((INT_PTR)r <= 32 && wcscmp(full, target) != 0) r = ShellExecuteW(NULL, L"open", target, params, NULL, show ? show : SW_SHOWNORMAL);
+    if ((INT_PTR)r <= 32) log_write("WARN: could not start '%ls' (ShellExecute code %d)", target, (int)(INT_PTR)r);
 }
 
 /* ---- themed popup menus: owner-drawn so they follow the selected theme ---- */
@@ -140,7 +140,7 @@ void app_shutdown(void) {
     bar_restore_work_area();
     HWND wine = FindWindowW(L"Shell_TrayWnd", NULL);
     if (wine) ShowWindow(wine, SW_SHOW);
-    skin_shutdown(); reveal_destroy(); desktop_destroy(); preview_destroy(); quick_destroy(); editor_destroy(); settings_destroy(); start_destroy(); tray_close(); g_glass_clear(); icons_close();
+    skin_shutdown(); reveal_destroy(); desktop_destroy(); preview_destroy(); quick_destroy(); about_destroy(); editor_destroy(); settings_destroy(); start_destroy(); tray_close(); g_glass_clear(); icons_close();
     if (g_font) DeleteObject(g_font);
     if (g_font_big) DeleteObject(g_font_big);
     if (g_font_small) DeleteObject(g_font_small);

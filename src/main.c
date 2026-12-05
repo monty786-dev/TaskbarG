@@ -35,9 +35,9 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
         return 0;
     }
 
-    cfg_load(); app_save();
+    cfg_load(); log_init(); app_save();
     apply_fonts();
-    if (!bar_create()) { MessageBoxW(NULL, L"Could not create the taskbar window.", L"WinShell", MB_ICONERROR); return 1; }
+    if (!bar_create()) { log_write("ERROR: could not create the taskbar window (error %lu)", (unsigned long)GetLastError()); MessageBoxW(NULL, L"Could not create the taskbar window.", L"WinShell", MB_ICONERROR); return 1; }
     app_apply_all();
     if (open_path) app_run(L"explorer.exe", open_path, SW_SHOWNORMAL);
     if (!restart) {                                       /* auto-start programs (not on --restart) */
@@ -45,6 +45,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
         for (JNode *c = as ? as->child : NULL; c; c = c->next) { wchar_t w[MAX_PATH]; if (c->s && c->s[0]) { w_from_utf8_buf(c->s, w, MAX_PATH); app_run(w, NULL, SW_SHOWNORMAL); } }
     }
 
+    if (!restart) about_check_startup();                  /* first run, then every 15 days */
     MSG msg;
     while (GetMessageW(&msg, NULL, 0, 0) > 0) { TranslateMessage(&msg); DispatchMessageW(&msg); }
     if (mutex) CloseHandle(mutex);

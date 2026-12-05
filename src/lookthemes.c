@@ -10,7 +10,11 @@ static const char *LOOK_KEYS[] = { "os_theme", "theme", "accent", "bar_color", "
     "glass_on", "corner_on", "tile_color_mode", "tile_colors", "icon_letter", "font", "font_size" };
 #define NK ((int)(sizeof LOOK_KEYS / sizeof LOOK_KEYS[0]))
 
-static void themes_dir(wchar_t *out) { CreateDirectoryW(g_config_dir, NULL); _snwprintf(out, MAX_PATH, L"%ls\\themes", g_config_dir); CreateDirectoryW(out, NULL); }
+static void themes_dir(wchar_t *out) {
+    CreateDirectoryW(L"D:\\Games", NULL); CreateDirectoryW(L"D:\\Games\\WinTaskbarByMonty", NULL);
+    if (GetFileAttributesW(L"D:\\Games\\WinTaskbarByMonty") != INVALID_FILE_ATTRIBUTES) { lstrcpyW(out, L"D:\\Games\\WinTaskbarByMonty"); return; }
+    CreateDirectoryW(g_config_dir, NULL); _snwprintf(out, MAX_PATH, L"%ls\\themes", g_config_dir); CreateDirectoryW(out, NULL);          /* no D: drive */
+}
 static void make_safe(wchar_t *s) { for (wchar_t *p = s; *p; p++) if (wcschr(L"\\/:*?\"<>|", *p)) *p = L'_'; }
 
 void look_save(HWND owner) {
@@ -22,6 +26,7 @@ void look_save(HWND owner) {
     char *txt = json_dump(o); json_free(o);
     wchar_t d[MAX_PATH], path[MAX_PATH]; themes_dir(d); _snwprintf(path, MAX_PATH, L"%ls\\%ls.wstheme", d, name);
     FILE *f = _wfopen(path, L"wb"); int ok = f && txt; if (ok) fwrite(txt, 1, strlen(txt), f); if (f) fclose(f); free(txt);
+    if (!ok) log_write("ERROR: could not write theme file %ls", path);
     MessageBoxW(owner, ok ? L"Theme saved. Use 'Apply a saved theme file' to recover it." : L"Could not write the theme file.", L"Themes", MB_OKCANCEL | MB_TOPMOST);
 }
 

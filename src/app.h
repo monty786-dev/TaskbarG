@@ -99,7 +99,7 @@ int  in_rect(const RECT *r, int x, int y);
 /* -------------------------------------------------------- glyphs / elements */
 enum { G_NINEBOX, G_WINLOGO, G_POWER, G_GEAR, G_RUN, G_PROGRAMS, G_SYSTEM, G_COLLAPSE, G_SEARCH, G_USER, G_DESK,
        G_PREVIEW, G_PLUS, G_SWITCH, G_CHEVRON_R, G_CHEVRON_D, G_FOLDER, G_DOC, G_PIC, G_MUSIC, G_PC, G_PANEL, G_HELP,
-       G_CLOSE, G_MIN, G_MAX, G_RESTORE, G_PIN, G_SNAP, G_SHADE, G_PLAY_, G_BELL, G_COUNT };
+       G_CLOSE, G_MIN, G_MAX, G_RESTORE, G_PIN, G_SNAP, G_SHADE, G_PLAY_, G_BELL, G_PIN2, G_COUNT };
 void glyph_draw(int g, HDC dc, RECT r, COLORREF c);
 int  img_draw(HDC dc, const wchar_t *path, RECT r, COLORREF tint, int use_tint);
 void img_clear(void);
@@ -306,6 +306,18 @@ void desktop_select_all(void);
 void desktop_add_image(const wchar_t *img, const wchar_t *target);
 void desktop_arrange(void);
 void desktop_clear(void);
+
+/* log.c / about.c */
+const char *build_info(void);
+void log_init(void);
+void log_write(const char *fmt, ...);
+void log_path(wchar_t *out);
+void about_open(void);
+void about_check_startup(void);
+void about_destroy(void);
+void reveal_tick(void);
+HBITMAP anim_cached_bitmap(HWND h, int *w, int *hh);
+void thumb_note(HWND h);
 
 /* misc */
 void deftb_set(HWND owner);

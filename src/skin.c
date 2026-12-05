@@ -10,7 +10,7 @@
 
 #define CLASS_NAME L"WinShellSkin"
 #define MAX_SK 24
-enum { B_NONE = -1, B_MIN, B_MAX, B_CLOSE, B_PIN, B_SNAP, B_SHADE, B_COUNT };
+enum { B_NONE = -1, B_MIN, B_MAX, B_CLOSE, B_PIN, B_SNAP, B_SHADE, B_PIN2, B_COUNT };
 
 typedef struct { const char *name, *label; int left, shape, center, grad; int on[3], off[3], ton[3], toff[3]; } SkinTh;
 static const SkinTh TH[] = {
@@ -50,7 +50,7 @@ static const SkinTh *cur_theme(void) {
 
 typedef struct {
     HWND target, ov; DWORD orig_style; int style_changed; int hover, down; DWORD click_t; int click_btn;
-    HICON ic; wchar_t exe[MAX_PATH]; DWORD ic_t; int was_iconic; int autopin;
+    HICON ic; wchar_t exe[MAX_PATH]; DWORD ic_t; int was_iconic; int autopin; int pin2, orig_top, ap_cnt, drag_max; POINT dm_start;
     RECT last; wchar_t title[128]; int active, was_zoomed, shaded, drag; POINT drag_start; RECT drag_rect; RECT saved; int snap;
 } Skin;
 void winalpha_tick(void); void winalpha_restore(void);
@@ -162,9 +162,9 @@ static void remove_skin(int i) {
 static int side_left(const SkinTh *t) { const char *v = cfg_str("skin_buttons_side"); if (!strcmp(v, "left")) return 1; if (!strcmp(v, "right")) return 0; return t->left; }
 static int circles(const SkinTh *t) { return t->left && strcmp(cfg_str("skin_buttons_side"), "right") != 0; }
 static int buttons(Skin *s, int *ids, RECT *rects, int W, int H) {
-    const SkinTh *t = cur_theme(); int n = 0, sl = side_left(t), circ = circles(t), bw = circ ? H : (int)(H * 1.45), list[6], k = 0; (void)s;
-    if (sl) { list[k++] = B_CLOSE; list[k++] = B_MIN; list[k++] = B_MAX; if (cfg_bool("skin_btn_pin")) list[k++] = B_PIN; if (cfg_bool("skin_btn_snap")) list[k++] = B_SNAP; if (cfg_bool("skin_btn_shade")) list[k++] = B_SHADE; }
-    else { if (cfg_bool("skin_btn_shade")) list[k++] = B_SHADE; if (cfg_bool("skin_btn_snap")) list[k++] = B_SNAP; if (cfg_bool("skin_btn_pin")) list[k++] = B_PIN; list[k++] = B_MIN; list[k++] = B_MAX; list[k++] = B_CLOSE; }
+    const SkinTh *t = cur_theme(); int n = 0, sl = side_left(t), circ = circles(t), bw = circ ? H : (int)(H * 1.45), list[8], k = 0; (void)s;
+    if (sl) { list[k++] = B_CLOSE; list[k++] = B_MIN; list[k++] = B_MAX; if (cfg_bool("skin_btn_pin")) list[k++] = B_PIN; if (cfg_bool("skin_btn_pin2")) list[k++] = B_PIN2; if (cfg_bool("skin_btn_snap")) list[k++] = B_SNAP; if (cfg_bool("skin_btn_shade")) list[k++] = B_SHADE; }
+    else { if (cfg_bool("skin_btn_shade")) list[k++] = B_SHADE; if (cfg_bool("skin_btn_snap")) list[k++] = B_SNAP; if (cfg_bool("skin_btn_pin2")) list[k++] = B_PIN2; if (cfg_bool("skin_btn_pin")) list[k++] = B_PIN; list[k++] = B_MIN; list[k++] = B_MAX; list[k++] = B_CLOSE; }
     for (int i = 0; i < k; i++) { ids[n] = list[i]; int d = H * 6 / 10;
         if (circ) rects[n] = (RECT){ px(8) + i * (H * 7 / 10 + px(4)), (H - d) / 2, px(8) + i * (H * 7 / 10 + px(4)) + d, (H - d) / 2 + d };
         else if (sl) rects[n] = (RECT){ i * bw, 0, (i + 1) * bw, H };
@@ -172,7 +172,7 @@ static int buttons(Skin *s, int *ids, RECT *rects, int W, int H) {
         n++; }
     return n;
 }
-static const char *btn_key(int b) { static const char *k[] = { "min", "max", "close", "pin", "snap", "shade" }; return k[b]; }
+static const char *btn_key(int b) { static const char *k[] = { "min", "max", "close", "pin", "snap", "shade", "pin2" }; return k[b]; }
 static COLORREF btn_hover_color(int b, COLORREF cap) {
     char key[40]; snprintf(key, sizeof key, "skin_btn_hover.%s", btn_key(b)); JNode *o = cfg_node("skin_btn_hover"), *v = o ? json_get(o, btn_key(b)) : NULL; (void)key;
     if (v && v->t == J_STR && v->s && v->s[0]) return c_hex(v->s, cap);
@@ -182,27 +182,37 @@ static COLORREF btn_hover_color(int b, COLORREF cap) {
 static COLORREF trafficlight(int b) { return b == B_CLOSE ? RGB(255, 95, 86) : (b == B_MIN ? RGB(255, 189, 46) : RGB(39, 201, 63)); }
 
 static const char *custom_icon(int b, int zoomed) {
-    JNode *o = cfg_node("skin_icons"); static const char *k[] = { "min", "max", "close", "pin", "snap", "shade" }; const char *key = (b == B_MAX && zoomed) ? "restore" : k[b];
+    JNode *o = cfg_node("skin_icons"); static const char *k[] = { "min", "max", "close", "pin", "snap", "shade", "pin2" }; const char *key = (b == B_MAX && zoomed) ? "restore" : k[b];
     JNode *v = o ? json_get(o, key) : NULL; return v && v->t == J_STR && v->s ? v->s : "";
 }
 static void paint(Skin *s, HDC dc, int W, int H) {
     ui_target("titlebar");
     const SkinTh *t = cur_theme(); int act = s->active; COLORREF cap = act ? C3(t->on) : C3(t->off), txt = act ? C3(t->ton) : C3(t->toff);
     if (cfg_str("skin_color")[0]) { cap = c_hex(cfg_str("skin_color"), cap); txt = c_luminance(cap) < 140 ? RGB(255, 255, 255) : RGB(0, 0, 0); }
-    RECT all = { 0, 0, W, H }; if (t->grad) g_vgrad(dc, all, c_shade(cap, 1.18), c_shade(cap, 0.82), 1); else g_fill(dc, all, cap);
+    int rc_on = cfg_bool("skin_random_color"), rg_on = cfg_bool("skin_random_gradient"); COLORREF cap2 = cap;
+    if (rc_on || rg_on) {                  /* every window gets its own colour and gradient; stable per window, changed by "re-roll" */
+        unsigned hv = (unsigned)(ULONG_PTR)s->target * 2654435761u + (unsigned)cfg_int("skin_color_seed") * 40503u; hv ^= hv >> 13; hv *= 1274126177u; hv ^= hv >> 16;
+        double hue = (double)(hv % 360), hue2 = hue + 25 + (double)((hv >> 9) % 70), sat = 0.55 + (double)((hv >> 17) % 25) / 100.0;
+        if (rc_on) { cap = c_hsv(hue, sat, 0.72); if (!act) cap = c_mix(cap, RGB(150, 150, 150), 0.55); txt = c_luminance(cap) < 150 ? RGB(255, 255, 255) : RGB(20, 20, 20); }
+        if (rg_on) { double v = c_luminance(cap) / 255.0; if (v < 0.35) v = 0.35; if (v > 0.9) v = 0.9; cap2 = c_hsv(hue2, sat, v); if (!act) cap2 = c_mix(cap2, RGB(150, 150, 150), 0.55); }
+    }
+    RECT all = { 0, 0, W, H };
+    if (rg_on) { for (int gx = 0; gx < W; gx += 3) { RECT sr = { gx, 0, gx + 3 > W ? W : gx + 3, H }; g_fill(dc, sr, c_mix(cap, cap2, (double)gx / (W > 1 ? W - 1 : 1))); } }
+    else if (rc_on) g_fill(dc, all, cap);
+    else if (t->grad) g_vgrad(dc, all, c_shade(cap, 1.18), c_shade(cap, 0.82), 1); else g_fill(dc, all, cap);
     g_fill(dc, (RECT){ 0, H - 1, W, H }, c_mix(cap, c_luminance(cap) < 140 ? RGB(255, 255, 255) : RGB(0, 0, 0), 0.22));
     SetBkMode(dc, TRANSPARENT); HGDIOBJ of = SelectObject(dc, g_font);
-    int ids[6]; RECT br[6]; int nb = buttons(s, ids, br, W, H), lo = px(8), ro = W - px(8);
+    int ids[8]; RECT br[8]; int nb = buttons(s, ids, br, W, H), lo = px(8), ro = W - px(8);
     for (int i = 0; i < nb; i++) { if (br[i].right < W / 2) { if (br[i].right + px(6) > lo) lo = br[i].right + px(6); } else if (br[i].left - px(6) < ro) ro = br[i].left - px(6); }
     const char *ta = cfg_str("skin_title_align"), *ip = cfg_str("skin_icon_pos");
     int center = !strcmp(ta, "center") || (!strcmp(ta, "auto") && t->center), right = !strcmp(ta, "right");
     int show_icon = strcmp(ip, "off") != 0 && s->ic, icon_title = !strcmp(ip, "title") || (!strcmp(ip, "auto") && center), isz = H * 5 / 9; if (isz > px(20)) isz = px(20); if (isz < 12) isz = 12;
     if (cfg_int("skin_icon_size") > 0) { isz = px(cfg_int("skin_icon_size")); if (isz > H - 2) isz = H - 2; if (isz < 8) isz = 8; }
-    if (show_icon && !icon_title) { DrawIconEx(dc, lo, (H - isz) / 2, s->ic, isz, isz, 0, NULL, DI_NORMAL); lo += isz + px(8); }
+    if (show_icon && !icon_title) { g_icon_a(dc, s->ic, lo, (H - isz) / 2, isz, cfg_int("skin_icon_alpha")); lo += isz + px(8); }
     SIZE sz = { 0, 0 }; GetTextExtentPoint32W(dc, s->title, lstrlenW(s->title), &sz); int extra = (show_icon && icon_title) ? isz + px(6) : 0, avail = ro - lo, tw = sz.cx; if (tw + extra > avail) tw = avail - extra; if (tw < 0) tw = 0;
     int block = tw + extra, x0 = right ? ro - block : (center ? lo + (avail - block) / 2 : lo);
-    if (extra) { DrawIconEx(dc, x0, (H - isz) / 2, s->ic, isz, isz, 0, NULL, DI_NORMAL); x0 += extra; }
-    g_text(dc, s->title, (RECT){ x0, 0, x0 + tw + 2, H }, DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX | DT_LEFT, txt);
+    if (extra) { g_icon_a(dc, s->ic, x0, (H - isz) / 2, isz, cfg_int("skin_icon_alpha")); x0 += extra; }
+    g_text(dc, s->title, (RECT){ x0, 0, x0 + tw + 2, H }, DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX | DT_LEFT, g_mixa(cap, txt, cfg_int("skin_text_alpha")));
     int circ = circles(t);
     for (int i = 0; i < nb; i++) {
         int b = ids[i]; RECT r = br[i]; int hot = s->hover == b, down = s->down == b; const char *ci = custom_icon(b, IsZoomed(s->target)); wchar_t cw[MAX_PATH]; w_from_utf8_buf(ci, cw, MAX_PATH);
@@ -213,9 +223,11 @@ static void paint(Skin *s, HDC dc, int W, int H) {
         } else {
             COLORREF hc = btn_hover_color(b, cap), gc = txt;
             if (hot || down) { g_fill(dc, r, down ? c_shade(hc, 0.82) : hc); if (b == B_CLOSE || c_luminance(hc) < 120) gc = RGB(255, 255, 255); else gc = c_luminance(hc) > 170 ? RGB(20, 20, 20) : gc; }
-            int g = b == B_MIN ? G_MIN : (b == B_MAX ? (IsZoomed(s->target) ? G_RESTORE : G_MAX) : (b == B_CLOSE ? G_CLOSE : (b == B_PIN ? G_PIN : (b == B_SNAP ? G_SNAP : G_SHADE))));
+            int g = b == B_MIN ? G_MIN : (b == B_MAX ? (IsZoomed(s->target) ? G_RESTORE : G_MAX) : (b == B_CLOSE ? G_CLOSE : (b == B_PIN ? G_PIN : (b == B_PIN2 ? G_PIN2 : (b == B_SNAP ? G_SNAP : G_SHADE)))));
             if (b == B_PIN && (GetWindowLongPtrW(s->target, GWL_EXSTYLE) & WS_EX_TOPMOST)) gc = app_accent();
-            int pc = b == B_MIN ? cfg_int("skin_min_size") : (b == B_MAX ? cfg_int("skin_max_size") : (b == B_CLOSE ? cfg_int("skin_close_size") : cfg_int("skin_extra_size"))); if (pc < 15) pc = 15; int sz2 = H * pc / 100; RECT gr = { (r.left + r.right) / 2 - sz2 / 2, (r.top + r.bottom) / 2 - sz2 / 2, (r.left + r.right) / 2 + sz2 / 2, (r.top + r.bottom) / 2 + sz2 / 2 };
+            if (b == B_PIN2 && s->pin2) gc = app_accent();
+            int pc = b == B_MIN ? cfg_int("skin_min_size") : (b == B_MAX ? cfg_int("skin_max_size") : (b == B_CLOSE ? cfg_int("skin_close_size") : (b == B_PIN2 ? cfg_int("skin_pin2_size") : cfg_int("skin_extra_size")))); if (pc < 15) pc = 15; int sz2 = H * pc / 100; RECT gr = { (r.left + r.right) / 2 - sz2 / 2, (r.top + r.bottom) / 2 - sz2 / 2, (r.left + r.right) / 2 + sz2 / 2, (r.top + r.bottom) / 2 + sz2 / 2 };
+            gc = g_mixa(cap, gc, cfg_int("skin_btn_alpha"));
             if (!(ci[0] && img_draw(dc, cw, gr, gc, 0))) glyph_draw(g, dc, gr, gc);
         }
         if (cfg_bool("skin_click_anim") && s->click_btn == b) {
@@ -226,7 +238,7 @@ static void paint(Skin *s, HDC dc, int W, int H) {
     SelectObject(dc, of);
 }
 
-static int btn_at(Skin *s, int x, int y, int W, int H) { int ids[6]; RECT br[6]; int n = buttons(s, ids, br, W, H); for (int i = 0; i < n; i++) if (in_rect(&br[i], x, y)) return ids[i]; return B_NONE; }
+static int btn_at(Skin *s, int x, int y, int W, int H) { int ids[8]; RECT br[8]; int n = buttons(s, ids, br, W, H); for (int i = 0; i < n; i++) if (in_rect(&br[i], x, y)) return ids[i]; return B_NONE; }
 
 static void do_button(Skin *s, int b) {
     HWND t = s->target;
@@ -234,6 +246,7 @@ static void do_button(Skin *s, int b) {
     case B_MIN: anim_minimize(t); break;
     case B_MAX: if (IsZoomed(t)) anim_restore(t); else anim_maximize(t); break;
     case B_CLOSE: anim_window(t, 1); break;
+    case B_PIN2: s->pin2 = !s->pin2; SetWindowPos(t, s->pin2 ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); break;
     case B_PIN: SetWindowPos(t, (GetWindowLongPtrW(t, GWL_EXSTYLE) & WS_EX_TOPMOST) ? HWND_NOTOPMOST : HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); break;
     case B_SNAP: { RECT wk = work_rect(), r; GetWindowRect(t, &r); if (IsZoomed(t)) ShowWindow(t, SW_RESTORE);
         if (s->snap == 0) { s->saved = r; SetWindowPos(t, NULL, wk.left, wk.top, (wk.right - wk.left) / 2, wk.bottom - wk.top, SWP_NOZORDER | SWP_NOACTIVATE); s->snap = 1; }
@@ -265,6 +278,12 @@ static LRESULT CALLBACK skin_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_TIMER: if (s && w == 1) { InvalidateRect(h, NULL, FALSE); if (GetTickCount() - s->click_t > 280) KillTimer(h, 1); } return 0;
     case WM_MOUSEMOVE: if (!s) break; {
         int x = (short)LOWORD(l), y = (short)HIWORD(l); RECT rc; GetClientRect(h, &rc);
+        if (s->drag_max) {                                           /* dragging a maximised window's bar restores it under the pointer */
+            POINT pt; GetCursorPos(&pt);
+            if (labs(pt.x - s->dm_start.x) + labs(pt.y - s->dm_start.y) > px(8)) { RECT mr; GetWindowRect(s->target, &mr); double fx = (double)(pt.x - mr.left) / (double)(mr.right - mr.left > 0 ? mr.right - mr.left : 1);
+                ShowWindow(s->target, SW_RESTORE); RECT nr; GetWindowRect(s->target, &nr); int nw = nr.right - nr.left;
+                SetWindowPos(s->target, NULL, pt.x - (int)(nw * fx), pt.y - px(12), 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE); GetWindowRect(s->target, &s->drag_rect); s->drag_start = pt; s->drag = 1; s->drag_max = 0; }
+            return 0; }
         if (s->drag) { POINT pt; GetCursorPos(&pt); int nx = s->drag_rect.left + pt.x - s->drag_start.x, ny = s->drag_rect.top + pt.y - s->drag_start.y;
             SetWindowPos(s->target, NULL, nx, ny, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
             RECT b; if (bar_rect_for(s, &b)) { s->last = b; SetWindowPos(h, NULL, b.left, b.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE); } return 0; }
@@ -276,10 +295,12 @@ static LRESULT CALLBACK skin_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
         int b = btn_at(s, x, y, rc.right, rc.bottom);
         if (b != B_NONE) { s->down = b; s->click_btn = b; s->click_t = GetTickCount(); SetCapture(h); SetTimer(h, 1, 16, NULL); InvalidateRect(h, NULL, FALSE); }
         else if (!IsZoomed(s->target)) { s->drag = 1; GetCursorPos(&s->drag_start); GetWindowRect(s->target, &s->drag_rect); SetCapture(h); }
+        else if (cfg_bool("skin_drag_restore")) { s->drag_max = 1; GetCursorPos(&s->dm_start); SetCapture(h); }
         return 0; }
     case WM_LBUTTONUP: if (!s) break; {
         int x = (short)LOWORD(l), y = (short)HIWORD(l); RECT rc; GetClientRect(h, &rc); ReleaseCapture();
-        if (s->drag) { s->drag = 0; return 0; }
+        if (s->drag_max) { s->drag_max = 0; return 0; }
+        if (s->drag) { s->drag = 0; POINT pt; GetCursorPos(&pt); if (cfg_bool("skin_drag_max") && pt.y <= px(3)) anim_maximize(s->target); return 0; }
         int b = btn_at(s, x, y, rc.right, rc.bottom), d = s->down; s->down = B_NONE; InvalidateRect(h, NULL, FALSE);
         if (d != B_NONE && d == b) do_button(s, b); return 0; }
     case WM_LBUTTONDBLCLK: if (s) { int x = (short)LOWORD(l), y = (short)HIWORD(l); RECT rc; GetClientRect(h, &rc); if (btn_at(s, x, y, rc.right, rc.bottom) == B_NONE) PostMessageW(s->target, WM_SYSCOMMAND, IsZoomed(s->target) ? SC_RESTORE : SC_MAXIMIZE, 0); } return 0;
@@ -339,8 +360,13 @@ void skin_tick(void) {
         }
         if (s->was_iconic || !IsWindowVisible(s->ov)) { s->was_iconic = 0; s->last = (RECT){ 0, 0, 0, 0 }; ShowWindow(s->ov, SW_SHOWNA); sync_pos(s, 1); place_above(s); g_settle = 10; InvalidateRect(s->ov, NULL, FALSE); }   /* window came back from minimised */
         int act = fg == s->target || (fg && GetAncestor(fg, GA_ROOTOWNER) == s->target);
-        if (cfg_bool("skin_autopin") && act != s->autopin) {          /* focused = pinned on top; unfocused = normal (never a permanent topmost) */
-            s->autopin = act; SetWindowPos(s->target, act ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        if (cfg_bool("skin_autopin") && !s->pin2) {             /* focused = pinned on top; debounced; a window that was already topmost is left alone */
+            if (act != s->autopin) {
+                if (++s->ap_cnt >= 2) { s->ap_cnt = 0;
+                    if (act) { s->orig_top = is_top(s->target); if (!s->orig_top) SetWindowPos(s->target, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); }
+                    else if (!s->orig_top) SetWindowPos(s->target, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                    s->autopin = act; }
+            } else s->ap_cnt = 0;
         }
         wchar_t tt[128]; GetWindowTextW(s->target, tt, 128);
         if (!s->ic || GetTickCount() - s->ic_t > 3000) { if (!s->exe[0]) window_process_path(s->target, s->exe, MAX_PATH); HICON ni = icon_for_window(s->target, s->exe); if (ni != s->ic) { s->ic = ni; InvalidateRect(s->ov, NULL, FALSE); } s->ic_t = GetTickCount(); }

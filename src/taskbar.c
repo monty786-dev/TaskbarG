@@ -683,6 +683,8 @@ static void fast_tick(void) {
     g_fast++;
     if (!g_bar_hwnd) return;
     if (g_fast % 4 == 0 && tray_refresh()) bar_invalidate();
+    if (g_fast % 5 == 0) reveal_tick();                                          /* keep the reveal bar above full-screen windows */
+    if (g_fast % 75 == 0) { HWND f = GetForegroundWindow(); if (f && f != g_bar_hwnd && IsWindow(f) && !IsIconic(f) && is_task_window(f)) thumb_note(f); }
     DWORD now = GetTickCount();
     if (g_fast % 2 == 0 && cfg_bool("animations") && cfg_bool("anim_app_on")) scan_new_windows();
     for (int i = 0; i < g_npending; ) {                      /* animate newly opened program windows */
@@ -691,8 +693,9 @@ static void fast_tick(void) {
         if (drop) { g_pending[i] = g_pending[--g_npending]; g_pending_t[i] = g_pending_t[g_npending]; } else i++;
     }
     if (!g_bar_hidden && g_menu_depth == 0 && !anim_busy(g_bar_hwnd)) {
+        if (!IsWindowVisible(g_bar_hwnd)) ShowWindow(g_bar_hwnd, SW_SHOWNA);   /* something (full screen, desktop mode) hid it */
         int hard = g_need_hard; g_need_hard = 0;
-        if (!hard) { if ((GetAsyncKeyState(VK_LBUTTON) & 0x8000) && g_fast % 3 == 0 && cursor_in_bar(60)) hard = 1; }
+        if (!hard) { if ((GetAsyncKeyState(VK_LBUTTON) & 0x8000) && g_fast % 3 == 0 && cursor_in_bar(60)) hard = 1; if (!hard && g_fast % 12 == 0) hard = 1; }
         force_front(hard);
     }
     skin_tick(); desktop_tick(); start_poll_outside();

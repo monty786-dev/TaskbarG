@@ -13,7 +13,7 @@ enum { D_HEAD, D_INFO, D_BOOL, D_SLIDER, D_FSLIDER, D_CHOICE, D_COLOR, D_STR, D_
 enum { A_OS_APPLY = 1, A_SHUFFLE_THEME, A_SHUFFLE_TILES, A_EDIT_TASKBAR, A_EDIT_START, A_RESET_LAYOUT, A_OPEN_CFG,
        A_RELOAD, A_RESTART, A_SYS_RESET, A_PANE_RESET, A_RESET_ELEMS, A_DESK_ADD, A_DESK_TILE, A_DESK_CLOCK, A_DESK_CAL, A_DESK_SYS, A_DESK_ARRANGE,
        A_DESK_SYNC, A_DESK_CLEAR, A_GAME_OPEN, A_GAME_ADD, A_RANDOM_OS, A_RANDOM_ALL, A_PILL_SHUFFLE, A_BACKUP_SAVE, A_BACKUP_RESTORE, A_SKIN_SAVE, A_SKIN_DEL, A_FAKE_ADD, A_DESK_IMAGE, A_ORD_CAT, A_ORD_DIV, A_ORD_APP, A_ORD_LIST, A_DESK_SHUF_TILES, A_DESK_SHUF_ICONS, A_SYS_SHUFFLE, A_LIST_SHUFFLE, A_DEFTB_SET, A_DEFTB_RESTORE, A_RUNLINE_SHUFFLE, A_DESK_ACLOCK_C, A_DESK_ACLOCK_S, A_DESK_SELALL,
-       A_LOOK_SAVE, A_LOOK_APPLY, A_RESET_ALL, A_GAME_DEL = 1000, A_FAKE_BASE = 2000, A_BUILTIN_BASE = 3000 };
+       A_LOOK_SAVE, A_LOOK_APPLY, A_RESET_ALL, A_ICON_SHUFFLE, A_OPEN_LOG, A_ABOUT, A_SKIN_REROLL, A_GAME_DEL = 1000, A_FAKE_BASE = 2000, A_BUILTIN_BASE = 3000 };
 
 typedef struct { int type; const char *key, *label; int a, b; const char *opts; } Def;
 typedef struct { int type; char key[64]; char label[170]; char opts[900]; int a, b; int y, h; } Item;
@@ -153,7 +153,10 @@ static void build_skin(void) {
         S_("skin_height", "Title bar height (with Wine title bar removed)", 22, 56),
         S_("skin_icon_size", "Window icon size (0 = automatic, px)", 0, 40), S_("skin_min_size", "Minimise icon size %", 20, 90), S_("skin_max_size", "Maximise / restore icon size %", 20, 90), S_("skin_close_size", "Close icon size %", 20, 90), S_("skin_extra_size", "Pin / snap / roll-up icon size %", 20, 90), C_("skin_title_align", "Title text alignment", "auto|left|center|right"), C_("skin_icon_pos", "Window icon position", "auto|left|title=Next to title|off"), C_("skin_buttons_side", "Buttons side", "auto|left|right"), K_("skin_color", "Title bar colour (empty = theme)"),
         B_("skin_btn_pin", "Pin (always on top) button"), B_("skin_btn_snap", "Snap button"), B_("skin_btn_shade", "Roll-up button"),
-        B_("skin_click_anim", "Click animation on buttons"), B_("skin_autopin", "Pin the focused window automatically (its title bar stays on top while focused)"), H_("Button hover colours (empty = theme)"),
+        B_("skin_click_anim", "Click animation on buttons"), B_("skin_autopin", "Pin the focused window automatically (its title bar stays on top while focused)"),
+        B_("skin_btn_pin2", "Double pin button (stays on top even when it loses focus; auto-pin leaves it alone)"), S_("skin_pin2_size", "Double pin icon size %", 20, 90),
+        B_("skin_drag_max", "Drag a window's title bar to the top of the screen to maximise it"), B_("skin_drag_restore", "Drag a maximised window's title bar to restore it"),
+        H_("Random title bar colours"), B_("skin_random_color", "Each window gets its own random title bar colour"), B_("skin_random_gradient", "Random gradient on each window's title bar"), X_(A_SKIN_REROLL, "Re-roll the random colours and gradients"), H_("Button hover colours (empty = theme)"),
         K_("skin_btn_hover.min", "Minimise hover"), K_("skin_btn_hover.max", "Maximise / restore hover"), K_("skin_btn_hover.close", "Close hover"),
         K_("skin_btn_hover.pin", "Pin hover"), K_("skin_btn_hover.snap", "Snap hover"), K_("skin_btn_hover.shade", "Roll-up hover"),
         H_("Your own button icons (png / ico)"), P_("skin_icons.min", "Minimise", "img"), P_("skin_icons.max", "Maximise", "img"), P_("skin_icons.restore", "Restore", "img"), P_("skin_icons.close", "Close", "img"), P_("skin_icons.pin", "Pin", "img"), P_("skin_icons.snap", "Snap", "img"), P_("skin_icons.shade", "Roll-up", "img"),
@@ -240,9 +243,9 @@ static const Def D_GLASS[] = { B_("glass", "Glass effect (translucent bars and m
   H_("Where to apply"), M_("glass_on", "Glass effect on", "taskbar=Taskbar|start=Start panel|settings=Settings|preview=Previews"), M_("corner_on", "Rounded corners on", "taskbar=Taskbar|start=Start panel|settings=Settings|titlebar=Title bar") };
 static const Def D_ALPHA[] = { I_("Fade icons and text. 100 = fully visible."), H_("Taskbar"), S_("bar_icon_alpha", "Icons visibility %", 10, 100), S_("bar_text_alpha", "Text visibility %", 10, 100),
   H_("Start panel"), S_("start_icon_alpha", "Icons visibility %", 10, 100), S_("start_text_alpha", "Text visibility %", 10, 100),
-  H_("Windows and panels"), S_("window_alpha", "Running app windows: visibility %", 15, 100), S_("skin_alpha", "Custom title bars: visibility %", 10, 100), S_("start_alpha", "Full Start panel: visibility %", 10, 100),
+  H_("Windows and panels"), S_("window_alpha", "Running app windows: visibility %", 15, 100), S_("skin_alpha", "Custom title bars: visibility %", 10, 100), S_("skin_btn_alpha", "Title bar buttons: visibility %", 0, 100), S_("skin_icon_alpha", "Title bar icon: visibility %", 0, 100), S_("skin_text_alpha", "Title bar text: visibility %", 0, 100),
   S_("list_bg_alpha", "Start app list panel: opacity %", 0, 100), S_("tiles_bg_alpha", "Start tiles panel: opacity %", 0, 100), S_("rail_bg_alpha", "Power bar: opacity %", 0, 100) };
-static const Def D_SHAPES[] = { C_("icon_shape", "Icon shape (taskbar, Start, desktop)", "none|circle|square|rect|rounded"), K_("icon_fill_color", "Shape fill colour (empty = none / automatic)"),
+static const Def D_SHAPES[] = { C_("icon_shape", "Icon shape (taskbar, Start, desktop)", "none|circle|square|rect|rounded"), K_("icon_fill_color", "Shape fill colour (empty = none / automatic)"), X_(A_ICON_SHUFFLE, "Random shuffle: icon shape and colours"),
   B_("icon_letter", "Apps without an icon show their first letter on a colour-filled shape"), H_("Pill style"), B_("ui_pills", "Buttons, switches and labels become colour-filled shapes sized to their text"), X_(A_PILL_SHUFFLE, "Random colour shuffle"), B_("icon_border", "Border around the icon shape"),
   S_("icon_border_width", "Border width (px)", 1, 6), K_("icon_border_color", "Border colour (empty = accent)"),
   H_("Where to apply"), M_("icon_shape_on", "Icon shape on", "taskbar=Taskbar|startlist=Start app list|tiles=Start tiles|desktop=Desktop|tray=Tray"),
@@ -294,7 +297,7 @@ static const Def D_PROFILE[] = { C_("avatar_shape", "Picture shape", "circle|rou
   I_("The picture can also be resized in the layout editor: select the profile element and turn Auto size off.") };
 
 static const Def D_SYSTEM[] = { B_("autostart", "Start WinShell with Windows"), T_("user_name", "User name"), P_("user_photo", "Profile picture", "img"),
-  X_(A_RESET_ALL, "RESET ALL settings to the original defaults"), X_(A_OPEN_CFG, "Open config.json in Notepad"), H_("Default taskbar"), X_(A_DEFTB_SET, "Set WinShell as the default taskbar (C:\\windows\\wfm.exe)"), X_(A_DEFTB_RESTORE, "Restore the original taskbar"), H_("Backup and restore"),
+  X_(A_ABOUT, "About / support the developer"), X_(A_OPEN_LOG, "Open the build and error log"), X_(A_RESET_ALL, "RESET ALL settings to the original defaults"), X_(A_OPEN_CFG, "Open config.json in Notepad"), H_("Default taskbar"), X_(A_DEFTB_SET, "Set WinShell as the default taskbar (C:\\windows\\wfm.exe)"), X_(A_DEFTB_RESTORE, "Restore the original taskbar"), H_("Backup and restore"),
   X_(A_BACKUP_SAVE, "Back up settings, images, icons and shortcuts to a file..."), X_(A_BACKUP_RESTORE, "Restore from a backup file..."), X_(A_RELOAD, "Reload settings from file"), X_(A_RESTART, "Restart WinShell") };
 
 #define DEFS(a) a, (int)(sizeof a / sizeof a[0]), NULL
@@ -732,6 +735,10 @@ static void do_action(int a) {
     case A_LOOK_SAVE: look_save(g_hwnd); break;
     case A_LOOK_APPLY: look_apply(g_hwnd); changed(); break;
     case A_RESET_ALL: if (app_confirm(g_hwnd, L"Reset all settings", L"Put every setting back to its original default? Theme files saved on disk are kept. This cannot be undone.")) { cfg_reset(); changed(); } break;
+    case A_ICON_SHUFFLE: { srand(GetTickCount()); static const char *sh[] = { "none", "circle", "square", "rounded" }; cfg_set_str("icon_shape", sh[rand() % 4]); cfg_set_int("letter_seed", 1 + rand() % 9999); cfg_set_str("icon_fill_color", ""); changed(); break; }
+    case A_SKIN_REROLL: srand(GetTickCount()); cfg_set_int("skin_color_seed", 1 + rand() % 9999); changed(); break;
+    case A_ABOUT: about_open(); break;
+    case A_OPEN_LOG: { wchar_t lp[MAX_PATH], prm[MAX_PATH + 4]; log_path(lp); _snwprintf(prm, MAX_PATH + 4, L"\"%ls\"", lp); app_run(L"notepad.exe", prm, SW_SHOWNORMAL); break; }
     case A_PILL_SHUFFLE: srand(GetTickCount()); cfg_set_int("pill_seed", 1 + rand() % 9999); cfg_set_bool("ui_pills", 1); changed(); break;
     case A_BACKUP_SAVE: app_backup_save(g_hwnd); break;
     case A_BACKUP_RESTORE: app_backup_restore(g_hwnd); break;

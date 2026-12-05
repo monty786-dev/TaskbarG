@@ -158,7 +158,7 @@ void g_badge(HDC dc, const wchar_t *name, RECT r, COLORREF fill) {
 }
 void g_icon_name(HDC dc, HICON ic, const wchar_t *name, int x, int y, int size, int alpha_pct) {
     if (letter_active() && icon_is_generic(ic) && name && name[0]) {
-        COLORREF f = cfg_str("icon_fill_color")[0] ? c_hex(cfg_str("icon_fill_color"), RGB(0, 120, 215)) : palette_col(hash_w(name));
+        COLORREF f = cfg_str("icon_fill_color")[0] ? c_hex(cfg_str("icon_fill_color"), RGB(0, 120, 215)) : palette_col(hash_w(name) + (unsigned)cfg_int("letter_seed") * 11u);
         RECT r = { x, y, x + size, y + size }; if (alpha_pct >= 100) g_badge(dc, name, r, f); else { HDC mem = CreateCompatibleDC(dc); HBITMAP bmp = CreateCompatibleBitmap(dc, size, size); HGDIOBJ old = SelectObject(mem, bmp); BitBlt(mem, 0, 0, size, size, dc, x, y, SRCCOPY);
             RECT z = { 0, 0, size, size }; g_badge(mem, name, z, f); BLENDFUNCTION bf = { AC_SRC_OVER, 0, (BYTE)(255 * alpha_pct / 100), 0 }; AlphaBlend(dc, x, y, size, size, mem, 0, 0, size, size, bf); SelectObject(mem, old); DeleteObject(bmp); DeleteDC(mem); }
         return;

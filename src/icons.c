@@ -62,13 +62,15 @@ HICON icon_for_file(const wchar_t *path) {
     if (!wcsncmp(path, L"fake:", 5)) { JNode *f = fake_app(path); JNode *v = f ? json_get(f, "icon") : NULL; HICON k = NULL;
         if (v && v->s && v->s[0]) { wchar_t w[MAX_PATH]; w_from_utf8_buf(v->s, w, MAX_PATH); k = img_to_icon(w, 48); } return k ? k : LoadIconW(NULL, IDI_APPLICATION); }
     for (int i = 0; i < g_nfiles; i++) if (!_wcsicmp(g_files[i].path, path)) return g_files[i].ic;
-    HICON icon = NULL;
+    HICON icon = NULL; int no_shell = 0;
     if (ends_with(path, L".lnk")) icon = lnk_icon(path);
     else if (ends_with(path, L".exe") || ends_with(path, L".ico") || ends_with(path, L".dll")) {
         wchar_t full[MAX_PATH]; find_exe(path, full, MAX_PATH);
-        icon = extract(full, 0, 32);
+        if (ends_with(path, L".ico") || ExtractIconExW(full, -1, NULL, NULL, 0) > 0) icon = extract(full, 0, 32);
+        else { icon = LoadIconW(NULL, IDI_APPLICATION); no_shell = 1; }            /* a program with no icon of its own: the letter badge is used */
     }
-    if (!icon) {
+    if (!icon && ends_with(path, L".lnk")) { wchar_t t[MAX_PATH]; if (lnk_info(path, t, NULL, NULL, MAX_PATH) && path_exists(t) && ExtractIconExW(t, -1, NULL, NULL, 0) == 0) { icon = LoadIconW(NULL, IDI_APPLICATION); no_shell = 1; } }
+    if (!icon && !no_shell) {
         SHFILEINFOW sfi; memset(&sfi, 0, sizeof sfi);
         if (SHGetFileInfoW(path, 0, &sfi, sizeof sfi, SHGFI_ICON | SHGFI_SMALLICON) && sfi.hIcon) { icon = sfi.hIcon; own(icon); }
     }
@@ -84,6 +86,7 @@ HICON icon_for_window(HWND h, const wchar_t *exe) {
         DWORD_PTR res = 0;
         if (SendMessageTimeoutW(h, WM_GETICON, (WPARAM)kinds[i], 0, SMTO_ABORTIFHUNG, 100, &res) && res) return (HICON)res;
     }
+    if (exe && exe[0] && ExtractIconExW(exe, -1, NULL, NULL, 0) == 0) return LoadIconW(NULL, IDI_APPLICATION);   /* no icon in the program: ignore the class default */
     HICON ic = (HICON)GetClassLongPtrW(h, GCLP_HICONSM); if (ic) return ic;
     ic = (HICON)GetClassLongPtrW(h, GCLP_HICON); if (ic) return ic;
     return exe && exe[0] ? icon_for_file(exe) : LoadIconW(NULL, IDI_APPLICATION);

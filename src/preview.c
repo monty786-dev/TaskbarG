@@ -16,8 +16,15 @@ static int ch(void) { return cw() * 62 / 100; }
 static int TH(void) { return px(30); }
 static RECT RC(int l, int t, int r, int b) { RECT x = { l, t, r, b }; return x; }
 
+static void capture_from(Card *c, HBITMAP src, int w, int h) {
+    HDC dc = GetDC(NULL), sm = CreateCompatibleDC(dc); HGDIOBJ so = SelectObject(sm, src); int tw = cw(), th = ch(); double k = (double)tw / w < (double)th / h ? (double)tw / w : (double)th / h; int dw = (int)(w * k), dh = (int)(h * k);
+    HDC t = CreateCompatibleDC(dc); HBITMAP tb = CreateCompatibleBitmap(dc, tw, th); HGDIOBJ ot = SelectObject(t, tb); Theme thm = app_theme(1); g_fill(t, RC(0, 0, tw, th), c_mix(thm.bg, RGB(0, 0, 0), 0.25));
+    SetStretchBltMode(t, HALFTONE); StretchBlt(t, (tw - dw) / 2, (th - dh) / 2, dw, dh, sm, 0, 0, w, h, SRCCOPY); SelectObject(t, ot); DeleteDC(t); SelectObject(sm, so); DeleteDC(sm); ReleaseDC(NULL, dc);
+    if (c->bmp) DeleteObject(c->bmp); c->bmp = tb; c->has = 1;
+}
 static void capture(Card *c) {
-    if (!IsWindow(c->h) || IsIconic(c->h)) return;
+    if (!IsWindow(c->h)) return;
+    if (IsIconic(c->h)) { int cwid, chei; HBITMAP cb = anim_cached_bitmap(c->h, &cwid, &chei); if (cb && !c->has) capture_from(c, cb, cwid, chei); return; }      /* minimised: show its last picture */
     RECT r; GetWindowRect(c->h, &r); int w = r.right - r.left, h = r.bottom - r.top; if (w < 8 || h < 8 || w > 5000 || h > 5000) return;
     HDC dc = GetDC(NULL), mem = CreateCompatibleDC(dc); HBITMAP full = CreateCompatibleBitmap(dc, w, h); HGDIOBJ old = SelectObject(mem, full);
     BOOL ok = PrintWindow(c->h, mem, 0) || PrintWindow(c->h, mem, 1);

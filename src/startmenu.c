@@ -540,7 +540,7 @@ static void paint(void) {
     draw(mem, W, H); BitBlt(hdc, 0, 0, W, H, mem, 0, 0, SRCCOPY); SelectObject(mem, old); DeleteObject(bmp); DeleteDC(mem); EndPaint(g_hwnd, &ps);
 }
 /* whole-panel transparency: glass opacity x "Start panel visibility" */
-static int start_a255(void) { int a = glass_on("start") ? cfg_int("glass_opacity") : 100; a = a * cfg_int("start_alpha") / 100; if (a >= 100) return -1; if (a < 1) a = 1; return 255 * a / 100; }
+static int start_a255(void) { int a = glass_on("start") ? cfg_int("glass_opacity") : 100; if (a >= 100) return -1; if (a < 1) a = 1; return 255 * a / 100; }
 static void start_layer(void) {
     int a = start_a255(); LONG_PTR ex = GetWindowLongPtrW(g_hwnd, GWL_EXSTYLE);
     if (a < 0) { if (ex & WS_EX_LAYERED) SetWindowLongPtrW(g_hwnd, GWL_EXSTYLE, ex & ~(LONG_PTR)WS_EX_LAYERED); } else apply_alpha(g_hwnd, a);

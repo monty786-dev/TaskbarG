@@ -72,7 +72,7 @@ static const Def DEFAULTS[] = {
     B("anim_app_on",0), S("anim_app_dir","up"), I("anim_app_ms",200),
     B("anim_app_close_on",0), S("anim_app_close_dir","down"), I("anim_app_close_ms",160),
     /* ---- window title bar (skin) ---- */
-    B("skin_enabled",1), B("skin_autopin",1), S("skin_theme","windows10"), O("skin_custom_themes"), S("skin_color_mode","theme"),
+    B("skin_enabled",1), B("skin_autopin",1), B("skin_btn_pin2",0), I("skin_pin2_size",40), B("skin_drag_max",1), B("skin_drag_restore",1), I("skin_btn_alpha",100), I("skin_icon_alpha",100), I("skin_text_alpha",100), I("letter_seed",1), I("about_day",0), B("skin_random_color",0), B("skin_random_gradient",0), I("skin_color_seed",1), S("skin_theme","windows10"), O("skin_custom_themes"), S("skin_color_mode","theme"),
     S("skin_color",""), B("skin_hide_native",0), I("skin_height",31),
     B("skin_btn_pin",1), B("skin_btn_snap",0), B("skin_btn_shade",0), B("skin_click_anim",1),
     O("skin_btn_hover"), I("skin_icon_size",0), I("skin_min_size",40), I("skin_max_size",40), I("skin_close_size",40), I("skin_extra_size",40), O("skin_icons"), O("skin_draft"), S("skin_title_align","auto"), S("skin_buttons_side","auto"), S("skin_icon_pos","auto"), A("skin_exclude",""),

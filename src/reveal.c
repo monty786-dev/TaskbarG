@@ -46,4 +46,5 @@ void reveal_show(int on) {
         reveal_apply(); ShowWindow(g_w, SW_SHOWNA);
     } else if (g_w) ShowWindow(g_w, SW_HIDE);
 }
+void reveal_tick(void) { if (g_visible && g_w) SetWindowPos(g_w, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); }
 void reveal_destroy(void) { if (g_w) { DestroyWindow(g_w); g_w = NULL; } g_visible = 0; }

@@ -2,7 +2,7 @@
 #   Linux/macOS cross-compile:  make            (needs gcc-mingw-w64-x86-64 / -i686)
 #   Windows (MSYS2 MinGW):      make CC=gcc WINDRES=windres
 SRC      := $(wildcard src/*.c)
-CFLAGS   ?= -O2 -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-cast-function-type -D_UNICODE -DUNICODE
+CFLAGS   ?= -O2 -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-cast-function-type -Wno-misleading-indentation -D_UNICODE -DUNICODE
 LDFLAGS  ?= -mwindows -static -static-libgcc -s
 LIBS     := -luser32 -lgdi32 -lshell32 -lmsimg32 -lcomdlg32 -ladvapi32 -lkernel32
 
@@ -15,8 +15,8 @@ all: dist/WinShell-x64.exe dist/WinShell-x86.exe
 
 build/%-x64.o: src/%.c src/app.h src/json.h ; @mkdir -p build ; $(CC64) $(CFLAGS) -c $< -o $@
 build/%-x86.o: src/%.c src/app.h src/json.h ; @mkdir -p build ; $(CC32) $(CFLAGS) -c $< -o $@
-build/res-x64.o: src/winshell.rc src/winshell.manifest ; @mkdir -p build ; cd src && $(WINDRES64) winshell.rc -O coff -o ../$@
-build/res-x86.o: src/winshell.rc src/winshell.manifest ; @mkdir -p build ; cd src && $(WINDRES32) winshell.rc -O coff -o ../$@
+build/res-x64.o: src/winshell.rc src/winshell.manifest src/winshell.ico ; @mkdir -p build ; cd src && $(WINDRES64) winshell.rc -O coff -o ../$@
+build/res-x86.o: src/winshell.rc src/winshell.manifest src/winshell.ico ; @mkdir -p build ; cd src && $(WINDRES32) winshell.rc -O coff -o ../$@
 
 OBJ64 := $(patsubst src/%.c,build/%-x64.o,$(SRC)) build/res-x64.o
 OBJ32 := $(patsubst src/%.c,build/%-x86.o,$(SRC)) build/res-x86.o

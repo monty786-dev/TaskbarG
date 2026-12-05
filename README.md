@@ -12,6 +12,21 @@ Command line: `WinShell.exe [--game] [--restart] [--open <path>]`.
 
 Local: `sudo apt install gcc-mingw-w64-x86-64 gcc-mingw-w64-i686 && make`. Without MinGW: `tools/syntax-check/check.sh` type-checks everything against stub headers.
 
+## Update (this round)
+- **Random title bar colour and gradient per window** (on/off each): Settings > Title bar > "Random title bar colours". Every window gets its own colour; the gradient option adds a left-to-right gradient to a second random hue. Colours are stable for each window; "Re-roll" picks a new set. Inactive windows are muted.
+- **Runtime build + error log:** `winshell.log` in the config folder records the build (date, time, 32/64-bit), start-up, programs that failed to start, theme-file errors and crashes (exception code and address). Settings > Startup and user > "Open the build and error log". Rotated at 512 KB.
+- **About window** (Support me on GitHub, DESKMON, Files by Monty, two GitHub buttons, developer photo): shown on first run and every 15 days; also under Settings > Startup and user. Put the photo at `assets\author.png` next to the exe (the build artifact now includes the `assets` folder).
+- **Double pin** title bar button (own size slider and icon): keeps the window on top even when it loses focus; auto-pin leaves it alone. Auto-pin is debounced and never un-pins a window that was already topmost.
+- **Drag to maximise / restore:** drag a title bar to the top edge to maximise; drag a maximised window's title bar to restore it under the pointer. Each can be turned off.
+- **Minimise / maximise / restore animation redone:** a snapshot of the window scales smoothly while the real window changes state at once. The real window is never resized step by step, so restoring returns to the size and place where the button was clicked, and the glitching is gone.
+- **Title bar opacity bars:** buttons, icon and text. The whole-Start-panel opacity bar is removed.
+- **Icons:** programs with no icon of their own now get the letter badge on the taskbar, Start list and tiles (even when Wine supplies a default class icon). New "Random shuffle: icon shape and colours" button.
+- **Previews:** a minimised window now shows its last picture (kept from the last time it was in front or was minimised).
+- **Taskbar and reveal bar over full-screen / maximised windows and desktop mode:** both are re-asserted on top about every 0.2 s and the taskbar is re-shown if something hid it.
+- **Theme files** are saved to `D:\Games\WinTaskbarByMonty` (falls back to the config folder if there is no D: drive).
+
+Not possible / not done: separate colours for OK, Cancel, checkbox, radio, progress bar and so on (Windows and Wine draw all of these from a few shared system colours; they cannot be set per control from outside each program), and the general "look more polished" request (I need to know which screens bother you most).
+
 ## Update (latest round)
 - **Game mode removed** (window, menu entries, `--game`, Settings page, game library).
 - **Reset all settings:** Settings > Startup and user > RESET ALL. Theme files on disk are kept.
